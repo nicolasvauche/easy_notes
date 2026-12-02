@@ -1,0 +1,494 @@
+// Easy Notes: the whole interface. Data lives in the browser (PouchDB / IndexedDB)
+// and syncs with CouchDB on the PC whenever it can be reached.
+import { NoteStore } from './store.js';
+import { countByType, filterNotes, STATUS_ALL, STATUS_DONE, STATUS_OPEN, tagCounts } from './query.js';
+import { MEETING, TODO, TYPES, typeInfo } from './types.js';
+import { renderMarkdown } from './markdown.js';
+import { startSync } from './sync.js';
+import { dayKey, e, formatDateTime, formatDay, formatTime, plural } from './format.js';
+
+const DRAFT_KEY = 'easy-notes:draft';
+
+const db = new globalThis.PouchDB('easy_notes');
+const store = new NoteStore(db);
+const main = document.querySelector('#main');
+const navCounts = document.querySelectorAll('[data-count]');
+const syncButton = document.querySelector('#sync');
+
+let notes = [];
+let sessions = [];
+let flash = null; // message shown at the top of the next rendered view
+let editorOpen = false; // an inline editor is open: do not re-render under the user's fingers
+
+// ---------------------------------------------------------------- data
+
+async function reload() {
+    [notes, sessions] = await Promise.all([store.allNotes(), store.allSessions()]);
+    const counts = countByType(notes);
+    navCounts.forEach((el) => {
+        const count = counts[el.dataset.count] ?? 0;
+        el.textContent = count || '';
+        el.hidden = !count;
+    });
+}
+
+const noteById = (id) => notes.find((n) => n._id === id);
+const tasksOf = (meetingId) => notes.filter((n) => n.meetingId === meetingId).reverse();
+
+function readDraft() {
+    try {
+        return localStorage.getItem(DRAFT_KEY) ?? '';
+    } catch {
+        return '';
+    }
+}
+
+function writeDraft(text) {
+    try {
+        if (text) localStorage.setItem(DRAFT_KEY, text);
+        else localStorage.removeItem(DRAFT_KEY);
+    } catch {
+        // Private mode: the draft is simply not kept.
+    }
+}
+
+// ---------------------------------------------------------------- routing
+
+function currentRoute() {
+    const [path, query = ''] = location.hash.replace(/^#/, '').split('?');
+    const parts = path.split('/').filter(Boolean);
+    const params = new URLSearchParams(query);
+    switch (parts[0]) {
+        case 'notes':
+            return { name: 'list', type: TYPES.some((t) => t.value === parts[1]) ? parts[1] : null, params };
+        case 'note':
+            return { name: 'note', id: decodeURIComponent(parts[1] ?? '') };
+        case 'historique':
+            return { name: 'history' };
+        default:
+            return { name: 'write' };
+    }
+}
+
+function listHash(type, params) {
+    const query = params?.toString();
+    return `#/notes${type ? `/${type}` : ''}${query ? `?${query}` : ''}`;
+}
+
+function render() {
+    editorOpen = false;
+    const route = currentRoute();
+    document.querySelectorAll('.nav__link').forEach((link) => {
+        const target = link.getAttribute('href');
+        const active = route.name === 'write' ? target === '#/'
+            : route.name === 'list' ? target === listHash(route.type)
+            : target === `#/${route.name === 'history' ? 'historique' : ''}`;
+        link.classList.toggle('is-active', active);
+    });
+
+    const views = { write: renderWrite, list: renderList, note: renderNote, history: renderHistory };
+    views[route.name](route);
+    window.scrollTo(0, 0);
+}
+
+function takeFlash() {
+    const html = flash ? `<p class="flash" role="status">${e(flash)}</p>` : '';
+    flash = null;
+    return html;
+}
+
+// ---------------------------------------------------------------- write
+
+function renderWrite() {
+    main.innerHTML = `
+        ${takeFlash()}
+        <header class="page-head"><h1>Nouvelle session</h1></header>
+        <form class="writer" id="writer" novalidate>
+            <p class="form-error" id="writer-error" hidden></p>
+            <textarea class="writer__input" id="writer-text" rows="16" spellcheck="true" autocapitalize="sentences"
+                aria-label="Texte de la session"
+                placeholder="#r Point projet Alpha #alpha&#10;- Budget validé&#10;#t Envoyer le devis à Paul&#10;---&#10;#i Un mode sombre pour l'appli&#10;#p Appeler le garage vendredi&#10;#t Réserver la salle"></textarea>
+            <div class="writer__bar">
+                <ul class="writer__help" aria-label="Tags disponibles">
+                    ${TYPES.map((t) => `<li><code>${t.shortcut}</code> ${e(t.label.toLowerCase())}</li>`).join('')}
+                    <li><code>---</code> fin de réunion</li>
+                </ul>
+                <button type="submit" class="button button--primary">Enregistrer <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Entrée</kbd></span></button>
+            </div>
+        </form>
+        <details class="tips">
+            <summary>Comment ça marche ?</summary>
+            <ul>
+                <li>Chaque ligne qui commence par un tag (<code>#r</code>, <code>#i</code>, <code>#p</code>, <code>#t</code>) démarre une nouvelle note. Le reste de la ligne en est le titre, les lignes suivantes le contenu.</li>
+                <li>Ajoute des tags libres sur la première ligne : <code>#r #alpha Point projet</code>.</li>
+                <li>Dans une réunion, une ligne <code>#t</code> crée une tâche liée à la réunion, et la réunion continue.</li>
+                <li>Une ligne <code>---</code> termine la réunion ; une autre note (<code>#i</code>, <code>#p</code>…) aussi.</li>
+                <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
+            </ul>
+        </details>`;
+
+    const form = main.querySelector('#writer');
+    const input = main.querySelector('#writer-text');
+    const error = main.querySelector('#writer-error');
+    input.value = readDraft();
+    input.addEventListener('input', () => writeDraft(input.value));
+    input.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            form.requestSubmit();
+        }
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        if (input.value.trim() === '') {
+            error.textContent = 'Rien à enregistrer : écris au moins une note.';
+            error.hidden = false;
+            return;
+        }
+        try {
+            const { notes: created } = await store.recordSession(input.value);
+            writeDraft('');
+            flash = sessionSummary(created);
+            await reload();
+            renderWrite();
+        } catch (failure) {
+            error.textContent = failure.message;
+            error.hidden = false;
+        }
+    });
+    if (matchMedia('(pointer: fine)').matches) {
+        input.focus();
+        input.setSelectionRange(input.value.length, input.value.length);
+    }
+}
+
+function sessionSummary(created) {
+    if (!created.length) return 'Session enregistrée, mais aucune note reconnue.';
+    const parts = TYPES
+        .map((t) => [t, created.filter((n) => n.type === t.value).length])
+        .filter(([, count]) => count)
+        .map(([t, count]) => plural(count, t.label.toLowerCase()));
+    return `${plural(created.length, 'note enregistrée', 'notes enregistrées')} : ${parts.join(', ')}.`;
+}
+
+// ---------------------------------------------------------------- lists & search
+
+function renderList(route) {
+    const { type, params } = route;
+    const info = type ? typeInfo(type) : null;
+    const status = params.get('statut') || STATUS_OPEN;
+
+    main.innerHTML = `
+        ${takeFlash()}
+        <header class="page-head"><h1>${info ? `${info.icon} ${e(info.plural)}` : '🔎 Rechercher'}</h1></header>
+        <form class="filters" id="filters" role="search">
+            <input class="filters__search" type="search" name="q" value="${e(params.get('q'))}" autocomplete="off"
+                   placeholder="Rechercher dans ${info ? `les ${e(info.plural.toLowerCase())}` : 'toutes les notes'}…" aria-label="Rechercher">
+            <select name="tag" aria-label="Tag"></select>
+            <label class="filters__date">Du <input type="date" name="du" value="${e(params.get('du'))}"></label>
+            <label class="filters__date">au <input type="date" name="au" value="${e(params.get('au'))}"></label>
+            ${type === TODO ? `
+                <fieldset class="segmented" aria-label="Statut">
+                    ${[[STATUS_OPEN, 'À faire'], [STATUS_DONE, 'Fait'], [STATUS_ALL, 'Tout']].map(([value, label]) => `
+                        <label><input type="radio" name="statut" value="${value}" ${status === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}
+                </fieldset>` : ''}
+            <a class="filters__reset" href="${listHash(type)}">Effacer</a>
+        </form>
+        <div id="results"></div>`;
+
+    const form = main.querySelector('#filters');
+    fillTagSelect(form.elements.tag, params.get('tag'));
+
+    let timer;
+    const apply = () => {
+        const next = new URLSearchParams();
+        for (const [key, value] of new FormData(form)) {
+            if (value) next.set(key, value);
+        }
+        history.replaceState(null, '', listHash(type, next));
+        renderResults();
+    };
+    form.addEventListener('input', (event) => {
+        clearTimeout(timer);
+        timer = setTimeout(apply, event.target.type === 'search' ? 150 : 0);
+    });
+    form.addEventListener('submit', (event) => event.preventDefault());
+    if (!type && matchMedia('(pointer: fine)').matches) form.elements.q.focus();
+
+    renderResults();
+}
+
+function fillTagSelect(select, selected) {
+    select.innerHTML = `<option value="">Tous les tags</option>${tagCounts(notes)
+        .map(([tag, count]) => `<option value="${e(tag)}" ${tag === selected ? 'selected' : ''}>#${e(tag)} (${count})</option>`)
+        .join('')}`;
+}
+
+function renderResults() {
+    const container = main.querySelector('#results');
+    const route = currentRoute();
+    if (!container || route.name !== 'list') return;
+
+    const { type, params } = route;
+    const filter = {
+        type,
+        q: params.get('q') ?? '',
+        tag: params.get('tag') ?? '',
+        from: params.get('du') ?? '',
+        to: params.get('au') ?? '',
+        status: params.get('statut') ?? '',
+    };
+    const found = filterNotes(notes, filter);
+    const active = filter.q.trim() || filter.tag || filter.from || filter.to;
+
+    container.innerHTML = `
+        <p class="results__count muted">${plural(found.length, 'note')}${active ? (found.length > 1 ? ' trouvées' : ' trouvée') : ''}</p>
+        <div class="cards ${type === TODO ? 'cards--compact' : ''}">
+            ${found.map(card).join('') || `<p class="empty">${active
+                ? 'Aucune note ne correspond à ces critères.'
+                : 'Rien ici pour l\'instant. <a href="#/">Écrire une note</a>'}</p>`}
+        </div>`;
+}
+
+// ---------------------------------------------------------------- single note
+
+function renderNote({ id }) {
+    const note = noteById(id);
+    main.innerHTML = note
+        ? `${takeFlash()}
+           <header class="page-head"><a class="page-head__link" href="${listHash(note.type)}">← ${e(typeInfo(note.type).plural)}</a></header>
+           <div class="cards">${card(note)}</div>`
+        : `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`;
+}
+
+// ---------------------------------------------------------------- history
+
+function renderHistory() {
+    const days = new Map();
+    for (const session of sessions) {
+        const key = dayKey(session.createdAt);
+        if (!days.has(key)) days.set(key, []);
+        days.get(key).push(session);
+    }
+
+    main.innerHTML = `
+        ${takeFlash()}
+        <header class="page-head"><h1>🕘 Historique</h1></header>
+        ${[...days].map(([key, list]) => `
+            <section class="day">
+                <h2 class="day__title">${e(formatDay(key))}</h2>
+                ${list.map(sessionBlock).join('')}
+            </section>`).join('') || '<p class="empty">Aucune session pour l\'instant. <a href="#/">Écrire une note</a></p>'}`;
+}
+
+function sessionBlock(session) {
+    const sessionNotes = session.noteIds.map(noteById).filter(Boolean);
+    return `
+        <article class="session">
+            <header class="session__head">
+                <time datetime="${e(session.createdAt)}">${formatTime(session.createdAt)}</time>
+                <span class="muted">${plural(session.noteIds.length, 'note')}</span>
+            </header>
+            <ul class="session__notes">
+                ${sessionNotes.map((note) => `
+                    <li class="${note.done ? 'is-done' : ''}">
+                        <span title="${e(typeInfo(note.type).label)}">${typeInfo(note.type).icon}</span>
+                        <a href="#/note/${encodeURIComponent(note._id)}">${e(note.title)}</a>
+                        ${note.meetingId ? '<span class="muted">↳ réunion</span>' : ''}
+                    </li>`).join('') || '<li class="muted">Notes supprimées depuis.</li>'}
+            </ul>
+            <details class="session__raw">
+                <summary>Texte saisi</summary>
+                <pre>${e(session.rawText)}</pre>
+            </details>
+        </article>`;
+}
+
+// ---------------------------------------------------------------- cards
+
+function card(note) {
+    const info = typeInfo(note.type);
+    const isTodo = note.type === TODO;
+    const meeting = note.meetingId ? noteById(note.meetingId) : null;
+    const tasks = note.type === MEETING ? tasksOf(note._id) : [];
+
+    return `
+        <article class="card card--${note.type} ${note.done ? 'is-done' : ''}" data-id="${e(note._id)}">
+            <header class="card__head">
+                ${isTodo ? checkbox(note) : `<span class="card__type" title="${e(info.label)}">${info.icon}</span>`}
+                <a class="card__title" href="#/note/${encodeURIComponent(note._id)}">${e(note.title)}</a>
+                <button type="button" class="card__edit" data-edit="${e(note._id)}" title="Modifier" aria-label="Modifier">✎</button>
+            </header>
+            <p class="card__meta">
+                <time datetime="${e(note.createdAt)}">${formatDateTime(note.createdAt)}</time>
+                ${meeting ? `· <a href="#/note/${encodeURIComponent(meeting._id)}">👥 ${e(meeting.title)}</a>` : ''}
+                ${note.tags.map((tag) => `<a class="tag" href="${listHash(null, new URLSearchParams({ tag }))}">#${e(tag)}</a>`).join('')}
+            </p>
+            ${note.body || !isTodo ? `
+                <div class="card__body markdown" data-edit-body="${e(note._id)}" title="Cliquer pour modifier">
+                    ${note.body ? renderMarkdown(note.body) : '<p class="muted">Cliquer pour ajouter du contenu…</p>'}
+                </div>` : ''}
+            ${tasks.length ? `
+                <section class="card__actions">
+                    <h3>Tâches</h3>
+                    ${tasks.map((task) => `
+                        <div class="action ${task.done ? 'is-done' : ''}">
+                            ${checkbox(task)}
+                            <a href="#/note/${encodeURIComponent(task._id)}">${e(task.title)}</a>
+                        </div>`).join('')}
+                </section>` : ''}
+        </article>`;
+}
+
+function checkbox(note) {
+    return `<input type="checkbox" class="toggle__box" data-toggle="${e(note._id)}" ${note.done ? 'checked' : ''}
+                   aria-label="${note.done ? 'Marquer comme à faire' : 'Marquer comme faite'}">`;
+}
+
+// ---------------------------------------------------------------- inline editor
+
+function openEditor(id) {
+    const note = noteById(id);
+    const article = main.querySelector(`article.card[data-id="${CSS.escape(id)}"]`);
+    if (!note || !article) return;
+    editorOpen = true;
+
+    const tasks = note.type === MEETING ? tasksOf(id) : [];
+    const meeting = note.meetingId ? noteById(note.meetingId) : null;
+    article.classList.add('card--editing');
+    article.innerHTML = `
+        <form class="edit" novalidate>
+            <p class="form-error" hidden></p>
+            <div class="edit__head">
+                <label class="edit__row">Catégorie
+                    <select name="type">${TYPES.map((t) => `<option value="${t.value}" ${t.value === note.type ? 'selected' : ''}>${t.icon} ${e(t.label)}</option>`).join('')}</select>
+                </label>
+                <label class="edit__row">Titre <input type="text" name="title" value="${e(note.title)}" required></label>
+            </div>
+            ${tasks.length ? `<p class="muted edit__note">Si tu changes la catégorie, ${tasks.length > 1 ? `ses ${tasks.length} tâches resteront` : 'sa tâche restera'} dans la Todo, sans lien vers cette note.</p>` : ''}
+            ${meeting ? `<p class="muted edit__note">Si tu changes la catégorie, le lien vers la réunion « ${e(meeting.title)} » sera retiré.</p>` : ''}
+            <label class="edit__row">Tags <input type="text" name="tags" value="${e(note.tags.join(' '))}" placeholder="alpha client-x" autocapitalize="none"></label>
+            <label class="edit__row">Contenu (Markdown) <textarea name="body" rows="10">${e(note.body)}</textarea></label>
+            <div class="edit__bar">
+                <button type="submit" class="button button--primary">Enregistrer</button>
+                <button type="button" class="button" data-cancel>Annuler</button>
+                <button type="button" class="button button--danger" data-delete>Supprimer</button>
+                <span class="muted edit__hint kbd-hint"><kbd>Ctrl</kbd>+<kbd>Entrée</kbd> · <kbd>Échap</kbd></span>
+            </div>
+        </form>`;
+
+    const form = article.querySelector('form');
+    const error = form.querySelector('.form-error');
+    const body = form.elements.body;
+    body.focus();
+    body.setSelectionRange(body.value.length, body.value.length);
+
+    const close = async () => {
+        await reload();
+        render();
+    };
+
+    form.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+            event.preventDefault();
+            form.requestSubmit();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            close();
+        }
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', close);
+    form.querySelector('[data-delete]').addEventListener('click', async () => {
+        if (!confirm('Supprimer définitivement cette note ?')) return;
+        await store.deleteNote(id);
+        flash = `${typeInfo(note.type).label} supprimée.`;
+        if (currentRoute().name === 'note') location.hash = listHash(note.type);
+        await close();
+    });
+    form.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const data = Object.fromEntries(new FormData(form));
+        try {
+            const saved = await store.updateNote(id, data);
+            if (saved.type !== note.type) {
+                flash = `« ${saved.title} » déplacée vers ${typeInfo(saved.type).plural}.`;
+            }
+            await close();
+        } catch (failure) {
+            error.textContent = failure.message;
+            error.hidden = false;
+        }
+    });
+}
+
+// ---------------------------------------------------------------- events
+
+main.addEventListener('change', async (event) => {
+    const id = event.target.dataset?.toggle;
+    if (!id) return;
+    await store.toggleDone(id);
+    await reload();
+    // Keep the ticked task visible (and the scroll position) until the next navigation.
+    event.target.closest('.card, .action')?.classList.toggle('is-done', event.target.checked);
+});
+
+main.addEventListener('click', (event) => {
+    const edit = event.target.closest('[data-edit]');
+    if (edit) {
+        openEditor(edit.dataset.edit);
+        return;
+    }
+    const body = event.target.closest('[data-edit-body]');
+    if (body && !event.target.closest('a, input, label, summary') && !window.getSelection()?.toString()) {
+        openEditor(body.dataset.editBody);
+    }
+});
+
+window.addEventListener('hashchange', render);
+
+// Changes arriving from the other device.
+let refreshTimer;
+db.changes({ since: 'now', live: true }).on('change', () => {
+    clearTimeout(refreshTimer);
+    refreshTimer = setTimeout(async () => {
+        await reload();
+        const route = currentRoute();
+        if (editorOpen || route.name === 'write') return; // never disturb typing
+        if (route.name === 'list') {
+            fillTagSelect(main.querySelector('#filters select[name="tag"]'), route.params.get('tag'));
+            renderResults();
+        } else {
+            render();
+        }
+    }, 200);
+});
+
+// ---------------------------------------------------------------- sync status
+
+const STATE_LABELS = {
+    syncing: 'Synchronisation…',
+    synced: 'Synchronisé',
+    offline: 'PC injoignable',
+};
+
+const sync = startSync(db, `${location.origin}/db`, ({ state, pending, syncedAt }) => {
+    syncButton.dataset.state = state;
+    const detail = pending ? ` · ${pending} modif. en attente`
+        : state === 'synced' && syncedAt ? ` · ${formatTime(syncedAt)}` : '';
+    syncButton.querySelector('.sync__label').textContent = STATE_LABELS[state] + detail;
+    syncButton.title = state === 'offline'
+        ? 'Tout reste enregistré sur cet appareil et partira à la prochaine connexion au PC.'
+        : 'Cliquer pour relancer la synchronisation';
+});
+syncButton.addEventListener('click', () => sync.restart());
+
+// ---------------------------------------------------------------- start
+
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+}
+// Ask the browser not to evict the notes when space runs low.
+navigator.storage?.persist?.().catch(() => {});
+
+await reload();
+render();

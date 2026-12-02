@@ -1,0 +1,27 @@
+{
+  "name": "easy-notes",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Prise de notes rapide, hors ligne d'abord, synchronisée entre appareils via CouchDB.",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "vendor": "node scripts/vendor.mjs",
+    "icons": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/icons.ps1",
+    "start": "docker compose up -d",
+    "stop": "docker compose down",
+    "logs": "docker compose logs -f",
+    "test": "node --test test/*.test.js"
+  },
+  "devDependencies": {
+    "dompurify": "3.5.0",
+    "marked": "18.4.0",
+    "pouchdb": "9.0.0",
+    "pouchdb-adapter-memory": "9.0.0",
+    "pouchdb-core": "9.0.0",
+    "pouchdb-replication": "9.0.0"
+  }
+}

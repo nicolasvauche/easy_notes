@@ -1,0 +1,35 @@
+{
+	admin off
+	auto_https off
+}
+
+:80 {
+	encode gzip
+
+	# Sync endpoint: /db/... is the "easy_notes" database and nothing else.
+	# The browser never sees the CouchDB credentials; Caddy adds them here.
+	# Never let a client drop the whole database or change its permissions.
+	@dangerous {
+		path /db /db/ /db/_security
+		not method GET HEAD
+	}
+	handle @dangerous {
+		respond "Forbidden" 403
+	}
+
+	@db path /db /db/*
+	handle @db {
+		uri path_regexp ^/db(/.*)?$ /easy_notes$1
+		reverse_proxy couchdb:5984 {
+			header_up Authorization "Basic {$COUCHDB_BASIC_AUTH}"
+		}
+	}
+
+	handle {
+		root * /srv
+		# Always revalidate the entry points so a new version is picked up.
+		@entry path / /index.html /sw.js /manifest.webmanifest
+		header @entry Cache-Control "no-cache"
+		file_server
+	}
+}

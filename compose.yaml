@@ -1,0 +1,59 @@
+name: easy_notes
+
+services:
+  # Reference copy of the notes. Every device syncs with it when it can reach it.
+  couchdb:
+    build:
+      context: ./docker
+      dockerfile: couchdb.Dockerfile
+    image: easy_notes-couchdb
+    restart: unless-stopped
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER:?Lancez d'abord npm run setup}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD:?Lancez d'abord npm run setup}
+    volumes:
+      - couchdb_data:/opt/couchdb/data
+      # CouchDB stores its runtime settings here (uuid, hashed admin password).
+      - couchdb_config:/opt/couchdb/etc/local.d
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:5984/_up"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    # Not published: only Caddy talks to CouchDB.
+
+  # Creates the notes database on first start (clients are not allowed to).
+  couchdb-init:
+    image: easy_notes-couchdb
+    depends_on:
+      couchdb:
+        condition: service_healthy
+    environment:
+      COUCHDB_USER: ${COUCHDB_USER}
+      COUCHDB_PASSWORD: ${COUCHDB_PASSWORD}
+    entrypoint: ["sh", "-c"]
+    command:
+      - >-
+        code=$$(curl -s -o /dev/null -w '%{http_code}' -X PUT -u "$$COUCHDB_USER:$$COUCHDB_PASSWORD" http://couchdb:5984/easy_notes);
+        case "$$code" in 201|202|412) echo "easy_notes database ready ($$code)";; *) echo "failed: $$code"; exit 1;; esac
+    restart: "no"
+
+  # Serves the app (public/) and proxies /db to the notes database, adding the credentials.
+  web:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    depends_on:
+      couchdb-init:
+        condition: service_completed_successfully
+    environment:
+      COUCHDB_BASIC_AUTH: ${COUCHDB_BASIC_AUTH:?Lancez d'abord npm run setup}
+    ports:
+      # This PC only. Tailscale ("tailscale serve") exposes it in HTTPS to your devices.
+      - "127.0.0.1:${HTTP_PORT:-8082}:80"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./public:/srv:ro
+
+volumes:
+  couchdb_data:
+  couchdb_config:
