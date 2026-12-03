@@ -127,7 +127,10 @@ function renderWrite() {
                     ${TYPES.map((t) => `<li><code>${t.shortcut}</code> ${e(t.label.toLowerCase())}</li>`).join('')}
                     <li><code>---</code> fin de réunion</li>
                 </ul>
-                <button type="submit" class="button button--primary">Enregistrer <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Entrée</kbd></span></button>
+                <div class="writer__actions">
+                    <button type="button" class="button button--ghost" id="writer-clear">Effacer</button>
+                    <button type="submit" class="button button--primary">Enregistrer <span class="kbd-hint"><kbd>Ctrl</kbd>+<kbd>Entrée</kbd></span></button>
+                </div>
             </div>
         </form>
         <details class="tips">
@@ -158,6 +161,13 @@ function renderWrite() {
         writerWarning = null;
     }
     input.addEventListener('input', () => writeDraft(input.value));
+    main.querySelector('#writer-clear').addEventListener('click', () => {
+        if (input.value.trim() !== '' && !confirm('Effacer tout le texte de la session ?')) return;
+        input.value = '';
+        writeDraft('');
+        error.hidden = true;
+        input.focus();
+    });
     input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
             event.preventDefault();
