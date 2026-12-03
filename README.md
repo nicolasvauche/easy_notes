@@ -164,13 +164,43 @@ npm run restore -- "C:\chemin\easy-notes_2026-12-03_091608.json" --apply
 docker compose up -d --build
 ```
 
-**Sur l'iPhone et dans le navigateur du PC**, l'application vérifie s'il existe une nouvelle version à chaque retour au premier plan et toutes les 30 minutes, quand le PC est joignable. Elle la télécharge en arrière-plan, puis affiche **Nouvelle version disponible — Mettre à jour**.
+**Sur l'iPhone et dans le navigateur du PC**, l'application vérifie s'il existe une nouvelle version à chaque retour au premier plan et toutes les 30 minutes, quand le PC est joignable. Elle la télécharge en arrière-plan, puis affiche par exemple **Version 1.2.0 disponible — Mettre à jour**, avec un lien **Nouveautés** qui liste ce qu'elle apporte.
 
 - Toucher **Mettre à jour** recharge l'application dans la nouvelle version.
 - Sans y toucher, la nouvelle version s'applique la prochaine fois que l'application est fermée puis rouverte.
 - Les notes ne sont jamais touchées par une mise à jour.
 
-La version en service est affichée en bas de la page **Écrire** (date et identifiant). C'est le moyen de vérifier qu'un appareil est à jour.
+La version en service est affichée en bas de la page **Écrire**, par exemple « Version 1.2.0 · 3 décembre 2026 ». C'est le moyen de vérifier qu'un appareil est à jour. Un clic dessus affiche les notes des dernières versions.
+
+## Publier une version
+
+Les versions suivent [SemVer](https://semver.org/lang/fr/) : `majeur.mineur.correctif`. Le numéro est dans `package.json`, et les notes de version dans [CHANGELOG.md](CHANGELOG.md).
+
+```powershell
+npm run release
+```
+
+La commande choisit le niveau d'après les commits depuis la version précédente :
+
+| Commits depuis la dernière version | Niveau | Exemple |
+|---|---|---|
+| un changement incompatible (`feat!:` ou `BREAKING CHANGE:`), par exemple un nouveau format de données | majeur | 1.4.2 → 2.0.0 |
+| au moins un `feat:` | mineur | 1.4.2 → 1.5.0 |
+| seulement des `fix:` | correctif | 1.4.2 → 1.4.3 |
+| rien d'autre (`docs:`, `chore:`, `test:`…) | rien à publier | — |
+
+Elle lance ensuite les tests, puis `npm version <niveau>`, qui :
+
+1. change le numéro dans `package.json` ;
+2. ajoute l'entrée de la version à `CHANGELOG.md` et à `public/changelog.json` (lu par l'app) ;
+3. inscrit le numéro dans l'app ;
+4. commite (`chore(release): 1.5.0`) et pose le tag Git `v1.5.0`.
+
+Pour imposer un niveau : `npm version minor` (ou `patch`, `major`, ou un numéro précis). Le dossier doit être propre (tout commité).
+
+Les notes de version reprennent les titres des commits `feat:` (Nouveautés) et `fix:` (Corrections) : écrivez-les pour l'utilisateur. Les autres types n'y figurent pas.
+
+Entre deux versions publiées, les modifications servies par le PC s'affichent avec `+dev` (« Version 1.5.0+dev · 3 décembre 2026 à 10:42 »), sans notes de version.
 
 ## Développement
 
@@ -183,9 +213,11 @@ public/           application servie telle quelle (pas de build)
   js/sync.js      synchronisation et indicateur d'état
   js/app.js       interface
   js/version.js   version de l'application (générée)
+  js/releases.js  numéros de version et notes de version
+  changelog.json  notes de version lues par l'app (générées)
   sw.js           service worker (cache de l'application)
 docker/           Caddyfile et configuration CouchDB
-scripts/          setup, version, sauvegarde, restauration, icônes
+scripts/          setup, version, publication, sauvegarde, restauration, icônes
 .githooks/        hook Git qui refuse un commit dont la version est périmée
 test/             tests (PouchDB en mémoire, jamais la vraie base)
 ```

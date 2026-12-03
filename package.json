@@ -18,7 +18,8 @@
     "backup": "node scripts/backup.mjs",
     "restore": "node scripts/restore.mjs",
     "schedule-backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/schedule-backup.ps1",
-    "version": "node scripts/version.mjs"
+    "version": "node scripts/version.mjs",
+    "release": "node scripts/release.mjs"
   },
   "devDependencies": {
     "dompurify": "3.5.0",

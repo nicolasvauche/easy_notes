@@ -7,6 +7,7 @@ import { renderMarkdown } from './markdown.js';
 import { startSync } from './sync.js';
 import { e, formatDateTime, formatTime, plural } from './format.js';
 import { VERSION } from './version.js';
+import { compareVersions, releaseNotesHtml, releasesBetween } from './releases.js';
 
 const DRAFT_KEY = 'easy-notes:draft';
 
@@ -123,7 +124,12 @@ function renderWrite() {
                 <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
             </ul>
         </details>
-        <p class="version muted">${e(versionLabel())}</p>`;
+        <details class="version" id="version">
+            <summary>${e(versionLabel())}</summary>
+            <div class="version__notes" id="version-notes"><p class="muted">Chargement…</p></div>
+        </details>`;
+
+    main.querySelector('#version').addEventListener('toggle', showInstalledNotes, { once: true });
 
     const form = main.querySelector('#writer');
     const input = main.querySelector('#writer-text');
@@ -259,12 +265,39 @@ function renderNote({ id }) {
         : `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`;
 }
 
-/** "Version du 3 décembre 2026 à 09:18 · 6ecb652548": lets you check a device is up to date. */
+/** "Version 1.4.0 · 3 décembre 2026": lets you check a device is up to date. */
 function versionLabel() {
+    const label = VERSION.label ?? VERSION.id;
     const date = new Date(VERSION.date);
-    if (Number.isNaN(date.getTime())) return `Version ${VERSION.id}`;
+    if (Number.isNaN(date.getTime())) return `Version ${label}`;
     const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
-    return `Version du ${day} à ${formatTime(VERSION.date)} · ${VERSION.id}`;
+    // Between two releases, the time tells two work-in-progress versions apart.
+    return `Version ${label} · ${day}${VERSION.dev ? ` à ${formatTime(VERSION.date)}` : ''}`;
+}
+
+/** Release notes, newest first. Served from the cache of a given version, or by the current one. */
+async function loadReleaseNotes(cacheName) {
+    try {
+        const response = cacheName
+            ? await (await caches.open(cacheName)).match('/changelog.json')
+            : await fetch('/changelog.json');
+        return response?.ok ? await response.json() : [];
+    } catch {
+        return [];
+    }
+}
+
+/** Under "Version …" on the write page: what the installed version brought, and the ones before. */
+async function showInstalledNotes() {
+    const target = main.querySelector('#version-notes');
+    const entries = (await loadReleaseNotes())
+        .filter((entry) => compareVersions(entry.version, VERSION.label ?? '0.0.0') <= 0)
+        .slice(0, 5);
+    if (target) {
+        target.innerHTML = entries.length
+            ? releaseNotesHtml(entries, { headings: true })
+            : '<p class="muted">Pas encore de notes de version.</p>';
+    }
 }
 
 // ---------------------------------------------------------------- cards
@@ -454,9 +487,32 @@ syncButton.addEventListener('click', () => sync.restart());
 const updateBanner = document.querySelector('#update');
 let updating = false;
 
-function offerUpdate(worker) {
+/** Asks a waiting version for its number and cache (older versions do not answer). */
+function aboutWorker(worker) {
+    return new Promise((resolve) => {
+        const channel = new MessageChannel();
+        const timer = setTimeout(() => resolve(null), 1500);
+        channel.port1.onmessage = (event) => {
+            clearTimeout(timer);
+            resolve(event.data);
+        };
+        worker.postMessage('about', [channel.port2]);
+    });
+}
+
+async function offerUpdate(worker) {
     // No controller: first install, nothing to replace.
     if (!worker || !navigator.serviceWorker.controller) return;
+    const about = await aboutWorker(worker);
+    const notes = about
+        ? releasesBetween(await loadReleaseNotes(about.cache), VERSION.label ?? '0.0.0', about.label)
+        : [];
+    document.querySelector('#update-text').textContent = about?.label
+        ? `Version ${about.label} disponible.`
+        : 'Nouvelle version disponible.';
+    const details = document.querySelector('#update-notes');
+    details.hidden = notes.length === 0;
+    document.querySelector('#update-notes-body').innerHTML = releaseNotesHtml(notes);
     updateBanner.hidden = false;
     document.querySelector('#update-apply').onclick = () => {
         if (document.querySelector('.card--editing')

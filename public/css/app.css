@@ -445,23 +445,38 @@ label { font-size: 0.9rem; color: var(--muted); }
     bottom: 16px;
     z-index: 20;
     display: flex;
-    align-items: center;
-    gap: 12px;
+    flex-direction: column;
+    gap: 6px;
+    max-width: min(420px, calc(100vw - 32px));
+    max-height: 60vh;
     padding: 10px 10px 10px 16px;
     border: 1px solid var(--border);
     border-radius: var(--radius);
     background: var(--surface);
     box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
 }
-.update[hidden] { display: none; }
+.update[hidden], .update__notes[hidden] { display: none; }
+.update__row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .update .button { flex-shrink: 0; white-space: nowrap; }
+.update__notes { overflow-y: auto; font-size: 0.9rem; }
+.update__notes summary, .version summary { color: var(--accent); cursor: pointer; }
+
+/* Release notes, in the banner and under the version on the write page. */
+.notes + .notes { margin-top: 12px; }
+.notes__version { margin: 8px 0 0; font-weight: 600; }
+.notes__title { margin: 8px 0 2px; color: var(--muted); font-size: 0.8rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.03em; }
+.notes__list { margin: 0; padding-left: 1.2em; }
+.notes__list li { margin: 2px 0; }
+
 .version { margin-top: 32px; font-size: 0.8rem; text-align: center; }
+.version summary { color: var(--muted); }
+.version__notes { max-width: 36rem; margin: 8px auto 0; font-size: 0.9rem; text-align: left; }
 
 @media (max-width: 760px) {
     .update {
         left: 12px;
         right: 12px;
         bottom: calc(64px + env(safe-area-inset-bottom));
-        justify-content: space-between;
+        max-width: none;
     }
 }
