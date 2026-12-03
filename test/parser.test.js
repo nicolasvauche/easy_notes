@@ -79,3 +79,50 @@ test('HTML entities are not mistaken for tags', () => {
 
     assert.deepEqual(note.tags, ['ok']);
 });
+
+test('dictated words start notes like the tags ("réunion deux points test")', () => {
+    // What iOS dictation typed, with a no-break space before the colon on the second line.
+    const notes = parseSession('réunion : test\nle budget est validé\nTâche : envoyer le devis.\nfin de réunion\nIdée : un mode sombre.\nPense-bête : appeler le garage\nCompte rendu: point Alpha');
+
+    assert.deepEqual(notes.map((n) => [n.type, n.title]), [
+        ['reunion', 'Test'],
+        ['todo', 'Envoyer le devis'],
+        ['idee', 'Un mode sombre'],
+        ['rappel', 'Appeler le garage'],
+        ['reunion', 'Point Alpha'],
+    ]);
+    assert.equal(notes[0].body, 'le budget est validé');
+    assert.equal(notes[1].meetingIndex, 0, 'a dictated task inside a meeting is linked to it');
+    assert.equal(notes[2].meetingIndex, null);
+});
+
+test('only known words followed by a colon start a note', () => {
+    const notes = parseSession('Réunion : Point projet\nRemarque : rien de neuf\nÀ noter : la salle change\n- Idée : pas en début de ligne\nIl faut finir la réunion à midi');
+
+    assert.equal(notes.length, 1);
+    assert.equal(notes[0].body, 'Remarque : rien de neuf\nÀ noter : la salle change\n- Idée : pas en début de ligne\nIl faut finir la réunion à midi');
+});
+
+test('a dictated meeting without title gets the default one', () => {
+    const [meeting] = parseSession('Réunion :\nPoint sur le planning.', new Date(2026, 11, 3));
+    assert.equal(meeting.title, 'Point sur le planning.', 'the first line becomes the title, as with #r');
+
+    const [alone] = parseSession('Réunion :', new Date(2026, 11, 3));
+    assert.equal(alone.title, 'Réunion du 03/12/2026');
+});
+
+test('dashes typed by dictation end a meeting ("tiret tiret tiret" gives en dashes)', () => {
+    for (const separator of ['–––', '—-', '– – –', '———', '---']) {
+        const notes = parseSession(`Réunion : point\nle budget\n${separator}\nidée en vrac`);
+        assert.deepEqual(notes.map((n) => [n.type, n.title, n.body]), [
+            ['reunion', 'Point', 'le budget'],
+            ['idee', 'idée en vrac', ''],
+        ], JSON.stringify(separator));
+    }
+    assert.equal(parseSession('#r Point\n–\nsuite')[0].body, '–\nsuite', 'a single en dash is not a separator');
+});
+
+test('dashes at the start of a line become Markdown bullets', () => {
+    const [meeting] = parseSession('Réunion : point\n–idée, numéro un\n-idée numéro deux\n– troisième\n  –sous-point\n- déjà une puce\n-5 °C dehors\nun tiret–au milieu\n```\n–code\n```');
+    assert.equal(meeting.body, '- idée, numéro un\n- idée numéro deux\n- troisième\n  - sous-point\n- déjà une puce\n- 5 °C dehors\nun tiret–au milieu\n```\n–code\n```');
+});

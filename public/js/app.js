@@ -130,6 +130,7 @@ function renderWrite() {
                 <li>Ajoute des tags libres sur la première ligne : <code>#r #alpha Point projet</code>.</li>
                 <li>Dans une réunion, une ligne <code>#t</code> crée une tâche liée à la réunion, et la réunion continue.</li>
                 <li>Une ligne <code>---</code> termine la réunion ; une autre note (<code>#i</code>, <code>#p</code>…) aussi.</li>
+                <li>🎙️ En dictée (micro du clavier), dis « à la ligne » puis « Réunion deux points », « Idée deux points », « Rappel deux points » ou « Tâche deux points » : ça marche comme les tags. « Fin de réunion » ou « tiret tiret tiret » remplace <code>---</code>, et « tiret » en début de ligne fait une puce.</li>
                 <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
             </ul>
         </details>

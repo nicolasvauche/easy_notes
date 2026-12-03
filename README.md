@@ -28,6 +28,25 @@ L'application fonctionne hors ligne : les notes sont d'abord écrites dans le na
 - Un texte sans tag devient une idée.
 - `Ctrl+Entrée` enregistre la session.
 
+### En dictée
+
+La dictée du clavier (le micro 🎤 sur iPhone) ne sait pas écrire `#r`, mais elle écrit « Réunion : » quand on dit « réunion deux points ». Ces mots, **en début de ligne et suivis de deux-points**, marchent donc comme les tags :
+
+| Dire | Équivaut à |
+|---|---|
+| « Réunion deux points … » ou « Compte rendu deux points … » | `#r …` |
+| « Idée deux points … » | `#i …` |
+| « Rappel deux points … » ou « Pense-bête deux points … » | `#p …` |
+| « Tâche deux points … » ou « À faire deux points … » | `#t …` |
+| « Fin de réunion », ou « tiret tiret tiret » (seul sur sa ligne) | `---` |
+| « tiret mot » en début de ligne | une puce `- mot` |
+
+- Dites « à la ligne » avant chaque mot-clé : il n'est reconnu qu'en début de ligne.
+- La dictée écrit des tirets moyens (`–––`, `–mot`) et colle le mot au tiret : l'app les convertit en `---` et en puces Markdown `- mot`, à l'enregistrement d'une session comme d'une modification de note.
+- Le point final ajouté par la dictée est retiré du titre, et sa première lettre mise en majuscule.
+- Les autres mots suivis de deux-points (« Remarque : … ») restent du texte normal.
+- Dans une réunion, « Tâche deux points … » crée une tâche liée, comme `#t`.
+
 Une fois enregistrée, une note s'ouvre en édition d'un clic. On peut y changer son titre, son corps, ses tags ou sa catégorie.
 
 ## Prioriser les notes

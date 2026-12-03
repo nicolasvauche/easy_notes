@@ -8,7 +8,7 @@
 //                  Kept apart from the notes: moving a note never touches its content, so a
 //                  reorder can never override an edit of that note made on another device.
 // Deleting keeps a tombstone ({ _deleted: true, updatedAt }) so the deletion syncs too.
-import { parseSession } from './parser.js';
+import { dictationToMarkdown, parseSession } from './parser.js';
 import { MEETING, TODO } from './types.js';
 import { moveInOrder, sortByOrder } from './query.js';
 
@@ -123,7 +123,7 @@ export class NoteStore {
         const extra = [];
 
         if ('title' in changes) updated.title = String(changes.title).trim();
-        if ('body' in changes) updated.body = String(changes.body ?? '').replace(/^[\r\n]+|[\r\n]+$/g, '');
+        if ('body' in changes) updated.body = dictationToMarkdown(String(changes.body ?? '')).replace(/^[\r\n]+|[\r\n]+$/g, '');
         if ('tags' in changes) updated.tags = cleanTags(changes.tags);
         if ('done' in changes) {
             updated.done = Boolean(changes.done);

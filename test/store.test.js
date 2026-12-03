@@ -97,3 +97,10 @@ test('cleanTags accepts strings and lists', () => {
     assert.deepEqual(cleanTags('#A, b  #a'), ['a', 'b']);
     assert.deepEqual(cleanTags(['X', '', '#y']), ['x', 'y']);
 });
+
+test('a body edited by dictation gets Markdown bullets too', async () => {
+    const store = new NoteStore(memoryDb());
+    const { notes } = await store.recordSession('#i Liste');
+    const updated = await store.updateNote(notes[0]._id, { body: '–un\n–deux' });
+    assert.equal(updated.body, '- un\n- deux');
+});

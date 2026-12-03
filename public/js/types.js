@@ -19,6 +19,15 @@ const ALIASES = {
     t: TODO, todo: TODO,
 };
 
+// Words that start a note when dictated, followed by a colon: "Réunion : point projet".
+// Voice dictation cannot type "#r", but it does type "réunion :" when you say "réunion deux points".
+const SPOKEN = {
+    'reunion': MEETING, 'compte rendu': MEETING,
+    'idee': IDEA,
+    'rappel': REMINDER, 'pense bete': REMINDER,
+    'tache': TODO, 'todo': TODO, 'a faire': TODO,
+};
+
 /** Lowercase, accent-free text, used for tags lookup and search. */
 export function normalize(text) {
     return String(text ?? '').normalize('NFD').replace(/\p{Diacritic}/gu, '').toLowerCase();
@@ -26,6 +35,11 @@ export function normalize(text) {
 
 export function typeFromTag(tag) {
     return ALIASES[normalize(tag)] ?? null;
+}
+
+/** Type named by a dictated word ("Réunion", "pense-bête", "Tâche"…), or null. */
+export function typeFromSpoken(words) {
+    return SPOKEN[normalize(words).replace(/[\s-]+/g, ' ').trim()] ?? null;
 }
 
 export function typeInfo(value) {

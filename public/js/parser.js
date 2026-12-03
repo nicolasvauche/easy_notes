@@ -6,12 +6,63 @@
 //  - other #words on that first line are free tags (#r #alpha Point projet);
 //  - inside a meeting, a #t line becomes a task linked to the meeting, and the meeting goes on;
 //  - a line made of "---" closes the current meeting (or note);
+//  - for voice dictation, "Réunion : titre", "Idée : …", "Rappel : …", "Tâche : …" at the start of
+//    a line work like the tags, and a line "Fin de réunion" like "---";
 //  - text written before any type tag becomes an idea.
-import { IDEA, MEETING, TODO, typeFromTag } from './types.js';
+import { IDEA, MEETING, TODO, normalize, typeFromSpoken, typeFromTag } from './types.js';
 
 const TYPE_LINE = /^[ \t]*#(\p{L}+)(?=[ \t]|$)(.*)$/u;
 const FREE_TAG = /(?<![\p{L}\p{N}_&#])#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
-const SEPARATOR = /^[ \t]*-{3,}[ \t]*$/;
+// "---", but also what dictation and smart punctuation type instead: "–––" (en dashes, from
+// "tiret tiret tiret"), "—-" (iOS turns "--" into an em dash), with or without spaces between.
+const DASHES = /^[-‐-―−]+$/;
+
+function isSeparator(line) {
+    const dashes = line.replace(/[\s  ]+/g, '');
+    return DASHES.test(dashes) && (dashes.length >= 3 || /[—―]/.test(dashes) && dashes.length >= 2);
+}
+
+// A dictated bullet: "–idée" or "-idée" (no space after the dash), or "– idée" (en dash, which
+// Markdown does not read as a bullet).
+const DICTATED_BULLET = /^([ \t]*)(?:-(?=[^\s-])|[‐‑–—−][ \t  ]*(?=\S))/;
+
+/**
+ * Turns what voice dictation types into Markdown: dashes at the start of a line become "- " bullets.
+ * Code blocks (```) are left as they are.
+ */
+export function dictationToMarkdown(text) {
+    let inCode = false;
+    return String(text).split(/\r\n|\r|\n/).map((line) => {
+        if (/^[ \t]*```/.test(line)) inCode = !inCode;
+        if (inCode || isSeparator(line)) return line;
+        return line.replace(DICTATED_BULLET, '$1- ');
+    }).join('\n');
+}
+// "Réunion : titre". French typography (and iOS dictation) puts a space, often a no-break one,
+// before the colon.
+const SPOKEN_LINE = /^[ \t]*(\p{L}[\p{L}' -]{0,20}?)[ \t  ]*:[ \t  ]*(.*)$/u;
+const SPOKEN_END = /^fin de (la )?reunion[ .!]*$/;
+
+/** A dictated title: no final full stop, first letter in capitals. */
+function spokenTitle(text) {
+    const title = text.trim().replace(/\.$/, '').trim();
+    return title.charAt(0).toUpperCase() + title.slice(1);
+}
+
+/** Type and rest of a line that starts a note, written ("#r …") or dictated ("Réunion : …"). */
+function readTypeLine(line) {
+    const tagged = TYPE_LINE.exec(line);
+    if (tagged) {
+        const type = typeFromTag(tagged[1]);
+        return type ? { type, rest: tagged[2] } : null;
+    }
+    const spoken = SPOKEN_LINE.exec(line);
+    if (spoken) {
+        const type = typeFromSpoken(spoken[1]);
+        return type ? { type, rest: spokenTitle(spoken[2]) } : null;
+    }
+    return null;
+}
 
 /**
  * @param {string} text
@@ -24,13 +75,13 @@ export function parseSession(text, now = new Date()) {
     let meeting = null; // index of the open meeting, if any
 
     for (const line of String(text).split(/\r\n|\r|\n/)) {
-        if (SEPARATOR.test(line)) {
+        if (isSeparator(line) || SPOKEN_END.test(normalize(line).trim())) {
             current = meeting = null;
             continue;
         }
 
-        const match = TYPE_LINE.exec(line);
-        const type = match ? typeFromTag(match[1]) : null;
+        const match = readTypeLine(line);
+        const type = match?.type ?? null;
 
         if (type === null) {
             if (current === null) {
@@ -45,7 +96,7 @@ export function parseSession(text, now = new Date()) {
             continue;
         }
 
-        const { title, tags } = splitTitle(match[2]);
+        const { title, tags } = splitTitle(match.rest);
 
         if (type === TODO && meeting !== null) {
             drafts.push({ type, title, tags: unique([...drafts[meeting].tags, ...tags]), lines: [], meeting });
@@ -95,7 +146,7 @@ function finalize(drafts, now) {
         }
 
         const meetingIndex = draft.meeting !== null ? (newIndex.get(draft.meeting) ?? null) : null;
-        notes.push({ type: draft.type, title: title.slice(0, 255), body: lines.join('\n'), tags: draft.tags, meetingIndex });
+        notes.push({ type: draft.type, title: title.slice(0, 255), body: dictationToMarkdown(lines.join('\n')), tags: draft.tags, meetingIndex });
         newIndex.set(i, notes.length - 1);
     });
 
