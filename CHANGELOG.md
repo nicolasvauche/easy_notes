@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.2.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Garder l'en-tête de chaque page fixe et ne faire défiler que le contenu
+
 ## 1.1.0 — 3 décembre 2026
 
 ### Nouveautés

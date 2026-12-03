@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.2.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Garder l'en-tête de chaque page fixe et ne faire défiler que le contenu"
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.1.0",
     "date": "2026-12-03",
     "breaking": [],
