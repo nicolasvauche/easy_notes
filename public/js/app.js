@@ -86,7 +86,14 @@ function render() {
 
     const views = { write: renderWrite, list: renderList, note: renderNote };
     views[route.name](route);
-    window.scrollTo(0, 0);
+}
+
+/**
+ * Every view is a fixed header (title, filters) above a body that scrolls on its own:
+ * the page itself never scrolls, so the header always stays in view.
+ */
+function page(head, body) {
+    return `<div class="page__head">${head}</div><div class="page__body" id="page-body">${body}</div>`;
 }
 
 function takeFlash() {
@@ -98,9 +105,9 @@ function takeFlash() {
 // ---------------------------------------------------------------- write
 
 function renderWrite() {
-    main.innerHTML = `
+    main.innerHTML = page(`
         ${takeFlash()}
-        <header class="page-head"><h1>Nouvelle session</h1></header>
+        <header class="page-head"><h1>Nouvelle session</h1></header>`, `
         <form class="writer" id="writer" novalidate>
             <p class="form-error" id="writer-error" hidden></p>
             <textarea class="writer__input" id="writer-text" rows="16" spellcheck="true" autocapitalize="sentences"
@@ -127,7 +134,7 @@ function renderWrite() {
         <details class="version" id="version">
             <summary>${e(versionLabel())}</summary>
             <div class="version__notes" id="version-notes"><p class="muted">Chargement…</p></div>
-        </details>`;
+        </details>`);
 
     main.querySelector('#version').addEventListener('toggle', showInstalledNotes, { once: true });
 
@@ -182,7 +189,7 @@ function renderList(route) {
     const info = type ? typeInfo(type) : null;
     const status = params.get('statut') || STATUS_OPEN;
 
-    main.innerHTML = `
+    main.innerHTML = page(`
         ${takeFlash()}
         <header class="page-head"><h1>${info ? `${info.icon} ${e(info.plural)}` : '🔎 Rechercher'}</h1></header>
         <form class="filters" id="filters" role="search">
@@ -197,8 +204,7 @@ function renderList(route) {
                         <label><input type="radio" name="statut" value="${value}" ${status === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}
                 </fieldset>` : ''}
             <a class="filters__reset" href="${listHash(type)}">Effacer</a>
-        </form>
-        <div id="results"></div>`;
+        </form>`, '<div id="results"></div>');
 
     const form = main.querySelector('#filters');
     fillTagSelect(form.elements.tag, params.get('tag'));
@@ -259,10 +265,10 @@ function renderResults() {
 function renderNote({ id }) {
     const note = noteById(id);
     main.innerHTML = note
-        ? `${takeFlash()}
-           <header class="page-head"><a class="page-head__link" href="${listHash(note.type)}">← ${e(typeInfo(note.type).plural)}</a></header>
-           <div class="cards">${card(note)}</div>`
-        : `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`;
+        ? page(`${takeFlash()}
+           <header class="page-head"><a class="page-head__link" href="${listHash(note.type)}">← ${e(typeInfo(note.type).plural)}</a></header>`,
+           `<div class="cards">${card(note)}</div>`)
+        : page('', `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`);
 }
 
 /** "Version 1.4.0 · 3 décembre 2026": lets you check a device is up to date. */
