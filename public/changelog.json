@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.4.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Écrire des notes en dictée (« Réunion : », « Tâche : », tirets en puces)"
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.3.0",
     "date": "2026-12-03",
     "breaking": [],

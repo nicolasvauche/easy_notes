@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.4.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Écrire des notes en dictée (« Réunion : », « Tâche : », tirets en puces)
+
 ## 1.3.0 — 3 décembre 2026
 
 ### Nouveautés
