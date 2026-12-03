@@ -8,7 +8,7 @@
 //                  Kept apart from the notes: moving a note never touches its content, so a
 //                  reorder can never override an edit of that note made on another device.
 // Deleting keeps a tombstone ({ _deleted: true, updatedAt }) so the deletion syncs too.
-import { dictationToMarkdown, parseSession } from './parser.js';
+import { analyzeSession, dictationToMarkdown } from './parser.js';
 import { MEETING, TODO } from './types.js';
 import { moveInOrder, sortByOrder } from './query.js';
 
@@ -33,7 +33,16 @@ export class NoteStore {
     async recordSession(rawText, date = new Date()) {
         const createdAt = date.toISOString();
         const sessionId = `session:${uuid()}`;
-        const parsed = parseSession(rawText, date);
+        const { notes: parsed, orphans } = analyzeSession(rawText, date);
+        // Nothing is saved, so the text stays in the editor to be fixed.
+        const hint = 'Commencez la ligne par #r, #i, #p ou #t, ou dictez « Idée : … ».';
+        if (orphans.length) {
+            const line = orphans[0].length > 60 ? `${orphans[0].slice(0, 60)}…` : orphans[0];
+            throw new Error(`Ce texte n'appartient à aucune note : « ${line} ». ${hint}`);
+        }
+        if (parsed.length === 0) {
+            throw new Error(`Aucune note reconnue. ${hint}`);
+        }
 
         const notes = parsed.map((p, position) => ({
             _id: `note:${uuid()}`,
@@ -187,7 +196,7 @@ export class NoteStore {
         const results = await this.db.bulkDocs(docs);
         const failed = results.find((r) => r.error);
         if (failed) {
-            throw new Error(`Enregistrement impossible (${failed.name ?? failed.error}) : réessaie.`);
+            throw new Error(`Enregistrement impossible (${failed.name ?? failed.error}) : réessayez.`);
         }
         return results;
     }

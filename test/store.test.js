@@ -104,3 +104,14 @@ test('a body edited by dictation gets Markdown bullets too', async () => {
     const updated = await store.updateNote(notes[0]._id, { body: '–un\n–deux' });
     assert.equal(updated.body, '- un\n- deux');
 });
+
+test('a session with text outside any note is refused and saves nothing', async () => {
+    const db = memoryDb();
+    const store = new NoteStore(db);
+
+    await assert.rejects(store.recordSession('test'), /n'appartient à aucune note : « test »/);
+    await assert.rejects(store.recordSession('#t'), /Aucune note reconnue/);
+    await assert.rejects(store.recordSession('Penser à ça\n#t Faire X'), /« Penser à ça »/, 'one stray line refuses the whole session');
+    assert.equal((await store.allNotes()).length, 0);
+    assert.equal((await db.allDocs()).rows.length, 0, 'no session document either');
+});

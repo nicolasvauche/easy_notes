@@ -8,8 +8,9 @@
 //  - a line made of "---" closes the current meeting (or note);
 //  - for voice dictation, "Réunion : titre", "Idée : …", "Rappel : …", "Tâche : …" at the start of
 //    a line work like the tags, and a line "Fin de réunion" like "---";
-//  - text written before any type tag becomes an idea.
-import { IDEA, MEETING, TODO, normalize, typeFromSpoken, typeFromTag } from './types.js';
+//  - text outside any note (before the first tag, or after "---") belongs to no note: it is
+//    reported in "orphans", and the session is refused rather than guessing a category.
+import { MEETING, TODO, normalize, typeFromSpoken, typeFromTag } from './types.js';
 
 const TYPE_LINE = /^[ \t]*#(\p{L}+)(?=[ \t]|$)(.*)$/u;
 const FREE_TAG = /(?<![\p{L}\p{N}_&#])#([\p{L}\p{N}][\p{L}\p{N}_-]*)/gu;
@@ -65,12 +66,14 @@ function readTypeLine(line) {
 }
 
 /**
+ * Notes of a session, and the lines that belong to no note.
  * @param {string} text
  * @param {Date} [now] used for the default meeting title
- * @returns {Array<{type: string, title: string, body: string, tags: string[], meetingIndex: number|null}>}
+ * @returns {{notes: Array<{type: string, title: string, body: string, tags: string[], meetingIndex: number|null}>, orphans: string[]}}
  */
-export function parseSession(text, now = new Date()) {
+export function analyzeSession(text, now = new Date()) {
     const drafts = [];
+    const orphans = []; // text outside any note
     let current = null; // index of the note receiving body lines
     let meeting = null; // index of the open meeting, if any
 
@@ -84,15 +87,12 @@ export function parseSession(text, now = new Date()) {
         const type = match?.type ?? null;
 
         if (type === null) {
-            if (current === null) {
-                if (line.trim() === '') {
-                    continue;
-                }
-                // Untagged text before the first tag (or after "---"): keep it as an idea.
-                drafts.push({ type: IDEA, title: '', tags: [], lines: [], meeting: null });
-                current = drafts.length - 1;
+            if (current !== null) {
+                drafts[current].lines.push(line);
+            } else if (line.trim() !== '') {
+                // Before the first tag, or after "---": no category to put it in.
+                orphans.push(line.trim());
             }
-            drafts[current].lines.push(line);
             continue;
         }
 
@@ -109,7 +109,12 @@ export function parseSession(text, now = new Date()) {
         meeting = type === MEETING ? current : null;
     }
 
-    return finalize(drafts, now);
+    return { notes: finalize(drafts, now), orphans };
+}
+
+/** Notes of a session; text outside any note is left out (see analyzeSession). */
+export function parseSession(text, now = new Date()) {
+    return analyzeSession(text, now).notes;
 }
 
 function splitTitle(rest) {

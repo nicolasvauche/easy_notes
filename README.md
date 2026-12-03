@@ -10,7 +10,7 @@ L'application fonctionne hors ligne : les notes sont d'abord écrites dans le na
 |------|-------------------------|--------------|
 | `#r` | Compte-rendu de réunion | Réunions     |
 | `#i` | Idée                    | Idées        |
-| `#p` | Pense-bête              | Pense-bêtes  |
+| `#p` | Rappel                  | Rappels      |
 | `#t` | Tâche                   | Todo         |
 
 ```
@@ -25,7 +25,7 @@ L'application fonctionne hors ligne : les notes sont d'abord écrites dans le na
 - Un `#t` écrit dans une réunion crée une tâche liée à cette réunion, qui reprend ses tags.
 - Les autres `#mots` sont des tags libres, utilisables comme filtre.
 - `---` termine une note.
-- Un texte sans tag devient une idée.
+- Tout texte doit appartenir à une note. Un texte écrit avant le premier tag, ou après un `---` sans nouveau tag, bloque l'enregistrement : rien n'est créé, un message cite la ligne en cause et le texte reste dans la zone de saisie.
 - `Ctrl+Entrée` enregistre la session.
 
 ### En dictée
@@ -36,7 +36,7 @@ La dictée du clavier (le micro 🎤 sur iPhone) ne sait pas écrire `#r`, mais 
 |---|---|
 | « Réunion deux points … » ou « Compte rendu deux points … » | `#r …` |
 | « Idée deux points … » | `#i …` |
-| « Rappel deux points … » ou « Pense-bête deux points … » | `#p …` |
+| « Rappel deux points … » | `#p …` |
 | « Tâche deux points … » ou « À faire deux points … » | `#t …` |
 | « Fin de réunion », ou « tiret tiret tiret » (seul sur sa ligne) | `---` |
 | « tiret mot » en début de ligne | une puce `- mot` |

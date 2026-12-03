@@ -3,7 +3,7 @@ export const TYPES = [
     // icon: a name from public/js/icons.js
     { value: 'reunion', label: 'Réunion', plural: 'Réunions', icon: 'users', shortcut: '#r' },
     { value: 'idee', label: 'Idée', plural: 'Idées', icon: 'bulb', shortcut: '#i' },
-    { value: 'rappel', label: 'Pense-bête', plural: 'Pense-bêtes', icon: 'pin', shortcut: '#p' },
+    { value: 'rappel', label: 'Rappel', plural: 'Rappels', icon: 'pin', shortcut: '#p' },
     { value: 'todo', label: 'Tâche', plural: 'Todo', icon: 'checkbox', shortcut: '#t' },
 ];
 
@@ -16,6 +16,7 @@ export const TODO = 'todo';
 const ALIASES = {
     r: MEETING, reu: MEETING, reunion: MEETING,
     i: IDEA, idee: IDEA,
+    // pb, pensebete: former name of the reminders, still accepted.
     p: REMINDER, pb: REMINDER, rappel: REMINDER, pensebete: REMINDER,
     t: TODO, todo: TODO,
 };
@@ -38,7 +39,7 @@ export function typeFromTag(tag) {
     return ALIASES[normalize(tag)] ?? null;
 }
 
-/** Type named by a dictated word ("Réunion", "pense-bête", "Tâche"…), or null. */
+/** Type named by a dictated word ("Réunion", "Rappel", "Tâche"…), or null. */
 export function typeFromSpoken(words) {
     return SPOKEN[normalize(words).replace(/[\s-]+/g, ' ').trim()] ?? null;
 }

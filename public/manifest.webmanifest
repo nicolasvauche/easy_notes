@@ -1,7 +1,7 @@
 {
   "name": "Easy Notes",
   "short_name": "Notes",
-  "description": "Prise de notes rapide, hors ligne, synchronisée entre tes appareils.",
+  "description": "Prise de notes rapide, hors ligne, synchronisée entre vos appareils.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

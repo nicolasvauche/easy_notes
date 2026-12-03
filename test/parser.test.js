@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSession } from '../public/js/parser.js';
+import { analyzeSession, parseSession } from '../public/js/parser.js';
 
 test('each type tag starts a note', () => {
     const notes = parseSession("#i Un mode sombre\npour l'appli client\n\n#p Appeler le garage vendredi\n#t Réserver la salle");
@@ -49,12 +49,12 @@ test('unknown tags and Markdown headings stay in the body', () => {
     assert.equal(notes[0].body, "# Décisions\n#alpha n'est pas un type\n## Suite");
 });
 
-test('text before the first tag becomes an idea', () => {
-    const notes = parseSession('Penser à ça\nencore\n#t Faire X');
+test('text outside any note is reported, not turned into an idea', () => {
+    const { notes, orphans } = analyzeSession('Penser à ça\n\nencore\n#t Faire X\n---\naprès le séparateur');
 
-    assert.equal(notes[0].type, 'idee');
-    assert.equal(notes[0].title, 'Penser à ça');
-    assert.equal(notes[0].body, 'encore');
+    assert.deepEqual(notes.map((n) => [n.type, n.title]), [['todo', 'Faire X']]);
+    assert.deepEqual(orphans, ['Penser à ça', 'encore', 'après le séparateur']);
+    assert.deepEqual(analyzeSession('#i A\nsuite').orphans, [], 'body lines belong to their note');
 });
 
 test('an empty title takes the first body line and lone tags are dropped', () => {
@@ -113,11 +113,11 @@ test('a dictated meeting without title gets the default one', () => {
 
 test('dashes typed by dictation end a meeting ("tiret tiret tiret" gives en dashes)', () => {
     for (const separator of ['–––', '—-', '– – –', '———', '---']) {
-        const notes = parseSession(`Réunion : point\nle budget\n${separator}\nidée en vrac`);
+        const { notes, orphans } = analyzeSession(`Réunion : point\nle budget\n${separator}\nen vrac`);
         assert.deepEqual(notes.map((n) => [n.type, n.title, n.body]), [
             ['reunion', 'Point', 'le budget'],
-            ['idee', 'idée en vrac', ''],
         ], JSON.stringify(separator));
+        assert.deepEqual(orphans, ['en vrac'], 'the text after the separator is outside the meeting');
     }
     assert.equal(parseSession('#r Point\n–\nsuite')[0].body, '–\nsuite', 'a single en dash is not a separator');
 });
@@ -125,4 +125,11 @@ test('dashes typed by dictation end a meeting ("tiret tiret tiret" gives en dash
 test('dashes at the start of a line become Markdown bullets', () => {
     const [meeting] = parseSession('Réunion : point\n–idée, numéro un\n-idée numéro deux\n– troisième\n  –sous-point\n- déjà une puce\n-5 °C dehors\nun tiret–au milieu\n```\n–code\n```');
     assert.equal(meeting.body, '- idée, numéro un\n- idée numéro deux\n- troisième\n  - sous-point\n- déjà une puce\n- 5 °C dehors\nun tiret–au milieu\n```\n–code\n```');
+});
+
+test('text without any tag or dictated keyword gives no note', () => {
+    assert.deepEqual(parseSession('test'), []);
+    assert.deepEqual(parseSession('test\nune autre ligne\n---\nencore'), []);
+    assert.deepEqual(parseSession('#alpha seulement un tag libre'), []);
+    assert.deepEqual(parseSession('#t\n'), [], 'a lone tag with nothing to keep');
 });

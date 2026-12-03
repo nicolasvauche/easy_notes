@@ -133,10 +133,10 @@ function renderWrite() {
             <summary>Comment ça marche ?</summary>
             <ul>
                 <li>Chaque ligne qui commence par un tag (<code>#r</code>, <code>#i</code>, <code>#p</code>, <code>#t</code>) démarre une nouvelle note. Le reste de la ligne en est le titre, les lignes suivantes le contenu.</li>
-                <li>Ajoute des tags libres sur la première ligne : <code>#r #alpha Point projet</code>.</li>
+                <li>Ajoutez des tags libres sur la première ligne : <code>#r #alpha Point projet</code>.</li>
                 <li>Dans une réunion, une ligne <code>#t</code> crée une tâche liée à la réunion, et la réunion continue.</li>
                 <li>Une ligne <code>---</code> termine la réunion ; une autre note (<code>#i</code>, <code>#p</code>…) aussi.</li>
-                <li>En dictée (micro du clavier), dis « à la ligne » puis « Réunion deux points », « Idée deux points », « Rappel deux points » ou « Tâche deux points » : ça marche comme les tags. « Fin de réunion » ou « tiret tiret tiret » remplace <code>---</code>, et « tiret » en début de ligne fait une puce.</li>
+                <li>En dictée (micro du clavier), dites « à la ligne » puis « Réunion deux points », « Idée deux points », « Rappel deux points » ou « Tâche deux points » : ça marche comme les tags. « Fin de réunion » ou « tiret tiret tiret » remplace <code>---</code>, et « tiret » en début de ligne fait une puce.</li>
                 <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
             </ul>
         </details>
@@ -161,7 +161,7 @@ function renderWrite() {
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (input.value.trim() === '') {
-            error.textContent = 'Rien à enregistrer : écris au moins une note.';
+            error.textContent = 'Rien à enregistrer : écrivez au moins une note.';
             error.hidden = false;
             return;
         }
@@ -183,7 +183,6 @@ function renderWrite() {
 }
 
 function sessionSummary(created) {
-    if (!created.length) return 'Session enregistrée, mais aucune note reconnue.';
     const parts = TYPES
         .map((t) => [t, created.filter((n) => n.type === t.value).length])
         .filter(([, count]) => count)
@@ -395,8 +394,8 @@ function openEditor(id) {
                 </label>
                 <label class="edit__row">Titre <input type="text" name="title" value="${e(note.title)}" required></label>
             </div>
-            ${tasks.length ? `<p class="muted edit__note">Si tu changes la catégorie, ${tasks.length > 1 ? `ses ${tasks.length} tâches resteront` : 'sa tâche restera'} dans la Todo, sans lien vers cette note.</p>` : ''}
-            ${meeting ? `<p class="muted edit__note">Si tu changes la catégorie, le lien vers la réunion « ${e(meeting.title)} » sera retiré.</p>` : ''}
+            ${tasks.length ? `<p class="muted edit__note">Si vous changez la catégorie, ${tasks.length > 1 ? `ses ${tasks.length} tâches resteront` : 'sa tâche restera'} dans la Todo, sans lien vers cette note.</p>` : ''}
+            ${meeting ? `<p class="muted edit__note">Si vous changez la catégorie, le lien vers la réunion « ${e(meeting.title)} » sera retiré.</p>` : ''}
             <label class="edit__row">Tags <input type="text" name="tags" value="${e(note.tags.join(' '))}" placeholder="alpha client-x" autocapitalize="none"></label>
             <label class="edit__row">Contenu (Markdown) <textarea name="body" rows="10">${e(note.body)}</textarea></label>
             <div class="edit__bar">
@@ -431,7 +430,7 @@ function openEditor(id) {
     form.querySelector('[data-delete]').addEventListener('click', async () => {
         if (!confirm('Supprimer définitivement cette note ?')) return;
         await store.deleteNote(id);
-        flash = `${typeInfo(note.type).label} supprimée.`;
+        flash = 'Note supprimée.';
         if (currentRoute().name === 'note') location.hash = listHash(note.type);
         await close();
     });
@@ -598,7 +597,7 @@ function startDrag(event, cardEl) {
             try {
                 await store.moveNote(cardEl.dataset.id, { before, after });
             } catch {
-                flash = 'Le nouvel ordre n’a pas pu être enregistré : réessaie.';
+                flash = 'Le nouvel ordre n’a pas pu être enregistré : réessayez.';
             }
             await reload();
         }
