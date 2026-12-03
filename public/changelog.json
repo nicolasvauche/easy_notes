@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.7.1",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [],
+    "fixes": [
+      "Bouton de modification plus grand sur écran tactile"
+    ]
+  },
+  {
     "version": "1.7.0",
     "date": "2026-12-03",
     "breaking": [],

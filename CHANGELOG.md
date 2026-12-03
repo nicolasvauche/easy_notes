@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.7.1 — 3 décembre 2026
+
+### Corrections
+
+- Bouton de modification plus grand sur écran tactile
+
 ## 1.7.0 — 3 décembre 2026
 
 ### Nouveautés
