@@ -463,3 +463,31 @@ label { font-size: 0.9rem; color: var(--muted); }
     .filters select { flex: 1; max-width: none; }
     .edit__head { grid-template-columns: 1fr; }
 }
+
+/* New version banner: above the content, and above the bottom navigation on mobile. */
+.update {
+    position: fixed;
+    right: 16px;
+    bottom: 16px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 10px 10px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
+}
+.update[hidden] { display: none; }
+.update .button { flex-shrink: 0; white-space: nowrap; }
+.version { margin-top: 32px; font-size: 0.8rem; text-align: center; }
+
+@media (max-width: 760px) {
+    .update {
+        left: 12px;
+        right: 12px;
+        bottom: calc(64px + env(safe-area-inset-bottom));
+        justify-content: space-between;
+    }
+}

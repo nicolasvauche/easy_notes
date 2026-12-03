@@ -14,7 +14,11 @@
     "start": "docker compose up -d",
     "stop": "docker compose down",
     "logs": "docker compose logs -f",
-    "test": "node --test test/*.test.js"
+    "test": "node --test test/*.test.js",
+    "backup": "node scripts/backup.mjs",
+    "restore": "node scripts/restore.mjs",
+    "schedule-backup": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/schedule-backup.ps1",
+    "version": "node scripts/version.mjs"
   },
   "devDependencies": {
     "dompurify": "3.5.0",

@@ -18,3 +18,7 @@ for (const [from, to] of Object.entries(files)) {
     copyFileSync(join(root, 'node_modules', from), join(target, to));
     console.log(`public/vendor/${to}`);
 }
+
+// New library files mean a new app version for the devices.
+const { stamp } = await import('./version.mjs');
+console.log(`Version ${stamp().id}`);

@@ -6,6 +6,7 @@ import { MEETING, TODO, TYPES, typeInfo } from './types.js';
 import { renderMarkdown } from './markdown.js';
 import { startSync } from './sync.js';
 import { dayKey, e, formatDateTime, formatDay, formatTime, plural } from './format.js';
+import { VERSION } from './version.js';
 
 const DRAFT_KEY = 'easy-notes:draft';
 
@@ -278,7 +279,16 @@ function renderHistory() {
             <section class="day">
                 <h2 class="day__title">${e(formatDay(key))}</h2>
                 ${list.map(sessionBlock).join('')}
-            </section>`).join('') || '<p class="empty">Aucune session pour l\'instant. <a href="#/">Écrire une note</a></p>'}`;
+            </section>`).join('') || '<p class="empty">Aucune session pour l\'instant. <a href="#/">Écrire une note</a></p>'}
+        <p class="version muted">${e(versionLabel())}</p>`;
+}
+
+/** "Version du 3 décembre 2026 à 09:18 · 6ecb652548": lets you check a device is up to date. */
+function versionLabel() {
+    const date = new Date(VERSION.date);
+    if (Number.isNaN(date.getTime())) return `Version ${VERSION.id}`;
+    const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+    return `Version du ${day} à ${formatTime(VERSION.date)} · ${VERSION.id}`;
 }
 
 function sessionBlock(session) {
@@ -484,8 +494,48 @@ syncButton.addEventListener('click', () => sync.restart());
 
 // ---------------------------------------------------------------- start
 
+// ---------------------------------------------------------------- updates
+// A new version is downloaded in the background by the service worker, then waits.
+// The banner lets the user switch now; otherwise it applies the next time the app is opened.
+
+const updateBanner = document.querySelector('#update');
+let updating = false;
+
+function offerUpdate(worker) {
+    // No controller: first install, nothing to replace.
+    if (!worker || !navigator.serviceWorker.controller) return;
+    updateBanner.hidden = false;
+    document.querySelector('#update-apply').onclick = () => {
+        if (document.querySelector('.card--editing')
+            && !confirm('Une modification de note est en cours et sera perdue. Mettre à jour quand même ?')) {
+            return;
+        }
+        updateBanner.hidden = true;
+        updating = true;
+        worker.postMessage('skip-waiting');
+    };
+}
+
 if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch(() => {});
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+        // The first install also changes controller: only reload when an update was accepted.
+        if (updating) location.reload();
+    });
+    navigator.serviceWorker.register('/sw.js').then((registration) => {
+        const watch = (worker) => worker?.addEventListener('statechange', () => {
+            if (worker.state === 'installed') offerUpdate(worker);
+        });
+        if (registration.waiting) offerUpdate(registration.waiting);
+        watch(registration.installing);
+        registration.addEventListener('updatefound', () => watch(registration.installing));
+
+        // iOS keeps the app alive in the background: look for a new version when it comes back.
+        const check = () => registration.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') check();
+        });
+        setInterval(check, 30 * 60 * 1000);
+    }).catch(() => {});
 }
 // Ask the browser not to evict the notes when space runs low.
 navigator.storage?.persist?.().catch(() => {});

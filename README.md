@@ -105,19 +105,72 @@ Bon à savoir :
 - **Conflits** : si une même note est modifiée sur deux appareils avant qu'ils se soient synchronisés, la modification la plus récente gagne. Elle remplace la note entière, sans fusion des deux versions. Une suppression plus récente qu'une modification supprime la note ; une modification plus récente qu'une suppression la conserve.
 - Les horloges des appareils servent à décider de la plus récente : gardez-les à l'heure (réglage automatique).
 
-## Sauvegarde
+## Sauvegarde et restauration
 
-La référence est la base CouchDB, dans le volume Docker `easy_notes_couchdb_data`. Pour en garder une copie :
+La référence est la base CouchDB, dans le volume Docker `easy_notes_couchdb_data`. La synchronisation n'est pas une sauvegarde : une note supprimée par erreur disparaît de tous les appareils. Les sauvegardes, elles, gardent l'état des 30 derniers jours.
+
+Les sauvegardes vont dans le dossier `BACKUP_DIR` du fichier `.env` : de préférence un dossier OneDrive, pour qu'elles quittent le PC. Sans réglage, elles vont dans `backups/` (ignoré par Git).
+
+### Sauvegarde quotidienne
 
 ```powershell
-docker compose exec couchdb sh -c 'curl -s -u "$COUCHDB_USER:$COUCHDB_PASSWORD" -o /tmp/sauvegarde.json "http://localhost:5984/easy_notes/_all_docs?include_docs=true"'
+npm run schedule-backup
 ```
+
+Cette commande installe la tâche planifiée Windows « Easy Notes - sauvegarde quotidienne ». Elle essaie toutes les heures de 9 h à 22 h, tant que la session Windows est ouverte. Le premier essai qui trouve Docker démarré fait la sauvegarde du jour ; les suivants ne font rien. Elle ne demande pas de droits administrateur et n'ouvre pas de fenêtre.
+
+- Les sauvegardes de plus de 30 jours sont supprimées, mais les 10 plus récentes sont toujours gardées.
+- Le journal `sauvegardes.log`, dans le dossier de sauvegarde, note chaque sauvegarde et chaque échec.
+- Pour retirer la tâche : `npm run schedule-backup -- -Remove`.
+
+### Sauvegarde à la demande
 
 ```powershell
-docker compose cp couchdb:/tmp/sauvegarde.json .
+npm run backup
 ```
 
-`docker compose down -v` supprime les volumes, donc toutes les notes du PC. N'utilisez pas `-v` sauf pour repartir de zéro.
+À lancer avant toute mise à jour qui touche aux données. Chaque fichier est relu après écriture pour vérifier qu'il est complet.
+
+### Restaurer
+
+```powershell
+npm run restore
+```
+
+Sans argument, la commande prend la sauvegarde la plus récente et **affiche seulement** ce qu'elle ferait :
+
+- les notes supprimées depuis, à restaurer ;
+- les notes absentes de la base, à recréer ;
+- les notes modifiées depuis, conservées telles quelles ;
+- les notes identiques.
+
+Les notes créées après la sauvegarde ne sont jamais touchées.
+
+```powershell
+npm run restore -- "C:\chemin\easy-notes_2026-12-03_091608.json" --apply
+```
+
+- `--apply` restaure pour de bon. L'état actuel est d'abord sauvegardé (`…_avant-restauration.json`), donc une restauration se défait elle aussi.
+- `--overwrite` remet aussi les notes modifiées depuis dans leur état de la sauvegarde.
+- Les appareils reçoivent les notes restaurées à leur prochaine synchronisation.
+
+`docker compose down -v` supprime les volumes, donc toutes les notes du PC. N'utilisez pas `-v` sauf pour repartir de zéro, après une sauvegarde.
+
+## Mettre à jour l'application
+
+**Sur le PC**, un changement dans `public/` est servi immédiatement, sans redémarrage. Un changement dans `docker/` ou `compose.yaml` demande :
+
+```powershell
+docker compose up -d --build
+```
+
+**Sur l'iPhone et dans le navigateur du PC**, l'application vérifie s'il existe une nouvelle version à chaque retour au premier plan et toutes les 30 minutes, quand le PC est joignable. Elle la télécharge en arrière-plan, puis affiche **Nouvelle version disponible — Mettre à jour**.
+
+- Toucher **Mettre à jour** recharge l'application dans la nouvelle version.
+- Sans y toucher, la nouvelle version s'applique la prochaine fois que l'application est fermée puis rouverte.
+- Les notes ne sont jamais touchées par une mise à jour.
+
+La version en service est affichée en bas de la page **Historique** (date et identifiant). C'est le moyen de vérifier qu'un appareil est à jour.
 
 ## Développement
 
@@ -129,13 +182,22 @@ public/           application servie telle quelle (pas de build)
   js/conflicts.js résolution des conflits (la plus récente gagne)
   js/sync.js      synchronisation et indicateur d'état
   js/app.js       interface
+  js/version.js   version de l'application (générée)
   sw.js           service worker (cache de l'application)
 docker/           Caddyfile et configuration CouchDB
-scripts/          setup, copie des bibliothèques, génération des icônes
+scripts/          setup, version, sauvegarde, restauration, icônes
+.githooks/        hook Git qui refuse un commit dont la version est périmée
 test/             tests (PouchDB en mémoire, jamais la vraie base)
 ```
 
 - `npm test` simule un serveur, un PC et un iPhone en mémoire. Les tests ne touchent jamais la base CouchDB ni celle du navigateur.
-- Après une modification de `public/`, augmentez `CACHE` dans `public/sw.js` (`easy-notes-v2`…) pour que les appareils installés récupèrent la nouvelle version. Elle s'applique au lancement suivant.
+- **Après toute modification de `public/`, lancez `npm run version`.** La commande calcule la version à partir du contenu des fichiers et l'inscrit dans `public/sw.js` : c'est ce changement qui déclenche la mise à jour sur les appareils. Elle met aussi à jour la liste des fichiers gardés hors ligne. Si on l'oublie, `npm test` échoue et le hook Git refuse le commit (installé par `npm run setup`).
 - `npm run icons` régénère les icônes (Windows, PowerShell).
 - `npm run vendor` recopie PouchDB, marked et DOMPurify dans `public/vendor` après une mise à jour des dépendances.
+
+### Règles pour ne jamais perdre de notes
+
+- Une nouvelle version lit toujours les notes écrites par les anciennes : un champ ajouté est facultatif, un champ n'est jamais renommé ni supprimé sans conversion.
+- Une modification de note recopie la note entière (`{ ...note, ... }`) : les champs qu'une version ne connaît pas encore sont conservés.
+- Aucun code n'efface ni ne réécrit toutes les notes d'un coup. Une conversion de données passe par un script, lancé après `npm run backup`.
+- Toute nouvelle écriture en base a son test dans `test/`, sur une base en mémoire.

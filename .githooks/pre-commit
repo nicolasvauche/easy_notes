@@ -1,0 +1,6 @@
+#!/bin/sh
+# Refuses a commit whose app version is out of date: the devices would not get the change.
+node scripts/version.mjs --check || {
+    echo "Lancez « npm run version », ajoutez public/sw.js et public/js/version.js, puis recommitez." >&2
+    exit 1
+}
