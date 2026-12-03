@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.7.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Bouton « Effacer » pour vider le texte de la session
+
 ## 1.6.1 — 3 décembre 2026
 
 ### Corrections

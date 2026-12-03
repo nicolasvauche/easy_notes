@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.7.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Bouton « Effacer » pour vider le texte de la session"
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.6.1",
     "date": "2026-12-03",
     "breaking": [],
