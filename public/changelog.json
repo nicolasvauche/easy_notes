@@ -1,0 +1,14 @@
+[
+  {
+    "version": "1.0.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Afficher le numéro de version et les nouveautés de chaque mise à jour",
+      "Retirer la vue Historique",
+      "Ajouter les sauvegardes et la mise à jour automatique de l'app",
+      "Créer Easy Notes, PWA de prise de notes hors ligne d'abord"
+    ],
+    "fixes": []
+  }
+]

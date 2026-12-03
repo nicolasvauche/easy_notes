@@ -1,0 +1,12 @@
+# Notes de version
+
+Généré par `npm version` à partir des commits : ne pas modifier à la main.
+
+## 1.0.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Afficher le numéro de version et les nouveautés de chaque mise à jour
+- Retirer la vue Historique
+- Ajouter les sauvegardes et la mise à jour automatique de l'app
+- Créer Easy Notes, PWA de prise de notes hors ligne d'abord
