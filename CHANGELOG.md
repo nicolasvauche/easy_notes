@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.1.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Renommer les entrées du menu et ne colorer que l'icône active
+
 ## 1.0.0 — 3 décembre 2026
 
 ### Nouveautés
