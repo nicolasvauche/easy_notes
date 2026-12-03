@@ -67,7 +67,8 @@ export function toMarkdown(entries) {
 
 // ---------------------------------------------------------------- git
 
-const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
+// stderr ignored: before the first release, "git describe" complains that there is no tag.
+const git = (args, cwd) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 
 /** The previous release tag (v1.2.0), or null before the first release. */
 export function lastTag(cwd) {
