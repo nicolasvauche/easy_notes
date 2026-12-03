@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.5.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Nouvelle interface épurée et nouvelle icône d'application
+
 ## 1.4.0 — 3 décembre 2026
 
 ### Nouveautés

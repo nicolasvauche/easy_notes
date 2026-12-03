@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.5.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Nouvelle interface épurée et nouvelle icône d'application"
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.4.0",
     "date": "2026-12-03",
     "breaking": [],
