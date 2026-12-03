@@ -387,32 +387,6 @@ label { font-size: 0.9rem; color: var(--muted); }
     text-align: center;
 }
 
-/* History --------------------------------------------------------------- */
-
-.day { margin-bottom: 24px; }
-.day__title { margin: 0 0 8px; color: var(--muted); font-size: 0.95rem; font-weight: 600; }
-.session {
-    margin-bottom: 8px;
-    padding: 12px 16px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius);
-    background: var(--surface);
-}
-.session__head { display: flex; gap: 10px; align-items: baseline; font-size: 0.9rem; }
-.session__head time { font-weight: 600; }
-.session__notes { margin: 6px 0; padding: 0; list-style: none; }
-.session__notes li { display: flex; gap: 8px; align-items: baseline; padding: 2px 0; }
-.session__notes li.is-done a { text-decoration: line-through; color: var(--muted); }
-.session__raw summary { color: var(--muted); font-size: 0.85rem; cursor: pointer; }
-.session__raw pre {
-    margin: 6px 0 0;
-    padding: 10px;
-    border-radius: 6px;
-    background: var(--surface-2);
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-}
-
 /* Phone ----------------------------------------------------------------- */
 
 @media (max-width: 760px) {

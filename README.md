@@ -170,7 +170,7 @@ docker compose up -d --build
 - Sans y toucher, la nouvelle version s'applique la prochaine fois que l'application est fermée puis rouverte.
 - Les notes ne sont jamais touchées par une mise à jour.
 
-La version en service est affichée en bas de la page **Historique** (date et identifiant). C'est le moyen de vérifier qu'un appareil est à jour.
+La version en service est affichée en bas de la page **Écrire** (date et identifiant). C'est le moyen de vérifier qu'un appareil est à jour.
 
 ## Développement
 

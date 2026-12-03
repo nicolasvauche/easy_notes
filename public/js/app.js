@@ -5,7 +5,7 @@ import { countByType, filterNotes, STATUS_ALL, STATUS_DONE, STATUS_OPEN, tagCoun
 import { MEETING, TODO, TYPES, typeInfo } from './types.js';
 import { renderMarkdown } from './markdown.js';
 import { startSync } from './sync.js';
-import { dayKey, e, formatDateTime, formatDay, formatTime, plural } from './format.js';
+import { e, formatDateTime, formatTime, plural } from './format.js';
 import { VERSION } from './version.js';
 
 const DRAFT_KEY = 'easy-notes:draft';
@@ -17,14 +17,13 @@ const navCounts = document.querySelectorAll('[data-count]');
 const syncButton = document.querySelector('#sync');
 
 let notes = [];
-let sessions = [];
 let flash = null; // message shown at the top of the next rendered view
 let editorOpen = false; // an inline editor is open: do not re-render under the user's fingers
 
 // ---------------------------------------------------------------- data
 
 async function reload() {
-    [notes, sessions] = await Promise.all([store.allNotes(), store.allSessions()]);
+    notes = await store.allNotes();
     const counts = countByType(notes);
     navCounts.forEach((el) => {
         const count = counts[el.dataset.count] ?? 0;
@@ -64,8 +63,6 @@ function currentRoute() {
             return { name: 'list', type: TYPES.some((t) => t.value === parts[1]) ? parts[1] : null, params };
         case 'note':
             return { name: 'note', id: decodeURIComponent(parts[1] ?? '') };
-        case 'historique':
-            return { name: 'history' };
         default:
             return { name: 'write' };
     }
@@ -82,12 +79,11 @@ function render() {
     document.querySelectorAll('.nav__link').forEach((link) => {
         const target = link.getAttribute('href');
         const active = route.name === 'write' ? target === '#/'
-            : route.name === 'list' ? target === listHash(route.type)
-            : target === `#/${route.name === 'history' ? 'historique' : ''}`;
+            : route.name === 'list' && target === listHash(route.type);
         link.classList.toggle('is-active', active);
     });
 
-    const views = { write: renderWrite, list: renderList, note: renderNote, history: renderHistory };
+    const views = { write: renderWrite, list: renderList, note: renderNote };
     views[route.name](route);
     window.scrollTo(0, 0);
 }
@@ -126,7 +122,8 @@ function renderWrite() {
                 <li>Une ligne <code>---</code> termine la réunion ; une autre note (<code>#i</code>, <code>#p</code>…) aussi.</li>
                 <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
             </ul>
-        </details>`;
+        </details>
+        <p class="version muted">${e(versionLabel())}</p>`;
 
     const form = main.querySelector('#writer');
     const input = main.querySelector('#writer-text');
@@ -262,56 +259,12 @@ function renderNote({ id }) {
         : `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`;
 }
 
-// ---------------------------------------------------------------- history
-
-function renderHistory() {
-    const days = new Map();
-    for (const session of sessions) {
-        const key = dayKey(session.createdAt);
-        if (!days.has(key)) days.set(key, []);
-        days.get(key).push(session);
-    }
-
-    main.innerHTML = `
-        ${takeFlash()}
-        <header class="page-head"><h1>🕘 Historique</h1></header>
-        ${[...days].map(([key, list]) => `
-            <section class="day">
-                <h2 class="day__title">${e(formatDay(key))}</h2>
-                ${list.map(sessionBlock).join('')}
-            </section>`).join('') || '<p class="empty">Aucune session pour l\'instant. <a href="#/">Écrire une note</a></p>'}
-        <p class="version muted">${e(versionLabel())}</p>`;
-}
-
 /** "Version du 3 décembre 2026 à 09:18 · 6ecb652548": lets you check a device is up to date. */
 function versionLabel() {
     const date = new Date(VERSION.date);
     if (Number.isNaN(date.getTime())) return `Version ${VERSION.id}`;
     const day = date.toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
     return `Version du ${day} à ${formatTime(VERSION.date)} · ${VERSION.id}`;
-}
-
-function sessionBlock(session) {
-    const sessionNotes = session.noteIds.map(noteById).filter(Boolean);
-    return `
-        <article class="session">
-            <header class="session__head">
-                <time datetime="${e(session.createdAt)}">${formatTime(session.createdAt)}</time>
-                <span class="muted">${plural(session.noteIds.length, 'note')}</span>
-            </header>
-            <ul class="session__notes">
-                ${sessionNotes.map((note) => `
-                    <li class="${note.done ? 'is-done' : ''}">
-                        <span title="${e(typeInfo(note.type).label)}">${typeInfo(note.type).icon}</span>
-                        <a href="#/note/${encodeURIComponent(note._id)}">${e(note.title)}</a>
-                        ${note.meetingId ? '<span class="muted">↳ réunion</span>' : ''}
-                    </li>`).join('') || '<li class="muted">Notes supprimées depuis.</li>'}
-            </ul>
-            <details class="session__raw">
-                <summary>Texte saisi</summary>
-                <pre>${e(session.rawText)}</pre>
-            </details>
-        </article>`;
 }
 
 // ---------------------------------------------------------------- cards
