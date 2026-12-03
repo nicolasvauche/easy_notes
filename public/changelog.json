@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.6.0",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [
+      "Un texte hors note bloque l'enregistrement, « Rappel » remplace « Pense-bête », l'interface vouvoie"
+    ],
+    "fixes": []
+  },
+  {
     "version": "1.5.0",
     "date": "2026-12-03",
     "breaking": [],

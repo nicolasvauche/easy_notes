@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.6.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Un texte hors note bloque l'enregistrement, « Rappel » remplace « Pense-bête », l'interface vouvoie
+
 ## 1.5.0 — 3 décembre 2026
 
 ### Nouveautés
