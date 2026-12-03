@@ -28,20 +28,17 @@ export class NoteStore {
 
     /**
      * Parses a writing session and saves it with its notes, atomically from the user's point of view.
-     * @returns {Promise<{session: object, notes: object[]}>}
+     * Text outside any note is not saved: it comes back in `orphans`, for the user to tag it.
+     * With no note at all, nothing is saved and an error explains why.
+     * @returns {Promise<{session: object, notes: object[], orphans: string[]}>}
      */
     async recordSession(rawText, date = new Date()) {
         const createdAt = date.toISOString();
         const sessionId = `session:${uuid()}`;
         const { notes: parsed, orphans } = analyzeSession(rawText, date);
-        // Nothing is saved, so the text stays in the editor to be fixed.
-        const hint = 'Commencez la ligne par #r, #i, #p ou #t, ou dictez « Idée : … ».';
-        if (orphans.length) {
-            const line = orphans[0].length > 60 ? `${orphans[0].slice(0, 60)}…` : orphans[0];
-            throw new Error(`Ce texte n'appartient à aucune note : « ${line} ». ${hint}`);
-        }
         if (parsed.length === 0) {
-            throw new Error(`Aucune note reconnue. ${hint}`);
+            const hint = 'Commencez la ligne par #r, #i, #p ou #t, ou dictez « Idée : … ».';
+            throw new Error(orphans.length ? `Ce texte n'appartient à aucune note. ${hint}` : `Aucune note reconnue. ${hint}`);
         }
 
         const notes = parsed.map((p, position) => ({
@@ -75,7 +72,7 @@ export class NoteStore {
         };
 
         await this.#bulk([session, ...notes]);
-        return { session, notes };
+        return { session, notes, orphans };
     }
 
     /** @returns {Promise<object[]>} live notes, newest first (last written first within a session) */

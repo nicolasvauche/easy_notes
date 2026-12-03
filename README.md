@@ -25,7 +25,7 @@ L'application fonctionne hors ligne : les notes sont d'abord écrites dans le na
 - Un `#t` écrit dans une réunion crée une tâche liée à cette réunion, qui reprend ses tags.
 - Les autres `#mots` sont des tags libres, utilisables comme filtre.
 - `---` termine une note.
-- Tout texte doit appartenir à une note. Un texte écrit avant le premier tag, ou après un `---` sans nouveau tag, bloque l'enregistrement : rien n'est créé, un message cite la ligne en cause et le texte reste dans la zone de saisie.
+- Tout texte doit appartenir à une note. Un texte écrit avant le premier tag, ou après un `---` sans nouveau tag, n'est pas enregistré : les notes taguées de la session le sont, et ce texte reste seul dans la zone de saisie, avec un message, pour qu'on lui ajoute un tag. Sans aucune note taguée, rien n'est enregistré.
 - `Ctrl+Entrée` enregistre la session.
 
 ### En dictée

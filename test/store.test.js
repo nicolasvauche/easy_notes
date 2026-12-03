@@ -105,13 +105,21 @@ test('a body edited by dictation gets Markdown bullets too', async () => {
     assert.equal(updated.body, '- un\n- deux');
 });
 
-test('a session with text outside any note is refused and saves nothing', async () => {
+test('a session without any tagged note is refused and saves nothing', async () => {
     const db = memoryDb();
     const store = new NoteStore(db);
 
-    await assert.rejects(store.recordSession('test'), /n'appartient à aucune note : « test »/);
+    await assert.rejects(store.recordSession('test'), /n'appartient à aucune note/);
     await assert.rejects(store.recordSession('#t'), /Aucune note reconnue/);
-    await assert.rejects(store.recordSession('Penser à ça\n#t Faire X'), /« Penser à ça »/, 'one stray line refuses the whole session');
     assert.equal((await store.allNotes()).length, 0);
     assert.equal((await db.allDocs()).rows.length, 0, 'no session document either');
+});
+
+test('tagged notes are saved and text outside any note is given back', async () => {
+    const store = new NoteStore(memoryDb());
+    const { notes, orphans } = await store.recordSession('Penser à ça\n#t Faire X\n---\nen vrac\n#i Idée');
+
+    assert.deepEqual(notes.map((n) => n.title), ['Faire X', 'Idée']);
+    assert.deepEqual(orphans, ['Penser à ça', 'en vrac']);
+    assert.deepEqual((await store.allNotes()).map((n) => n.title).sort(), ['Faire X', 'Idée']);
 });

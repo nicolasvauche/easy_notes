@@ -25,6 +25,7 @@ document.querySelectorAll('[data-icon]').forEach((el) => {
 
 let notes = [];
 let flash = null; // message shown at the top of the next rendered view
+let writerWarning = null; // shown above the text of the write page, once
 let orders = new Map(); // priority order of each category, chosen by drag and drop
 let editorOpen = false; // an inline editor is open: do not re-render under the user's fingers
 let dragging = false; // a card is being dragged: same
@@ -151,6 +152,11 @@ function renderWrite() {
     const input = main.querySelector('#writer-text');
     const error = main.querySelector('#writer-error');
     input.value = readDraft();
+    if (writerWarning) {
+        error.textContent = writerWarning;
+        error.hidden = false;
+        writerWarning = null;
+    }
     input.addEventListener('input', () => writeDraft(input.value));
     input.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
@@ -166,9 +172,13 @@ function renderWrite() {
             return;
         }
         try {
-            const { notes: created } = await store.recordSession(input.value);
-            writeDraft('');
+            const { notes: created, orphans } = await store.recordSession(input.value);
+            // The tagged notes are saved; text outside any note stays here, to be tagged.
+            writeDraft(orphans.join('\n'));
             flash = sessionSummary(created);
+            if (orphans.length) {
+                writerWarning = `${orphans.length > 1 ? 'Ces lignes n’appartiennent' : 'Cette ligne n’appartient'} à aucune note et n’${orphans.length > 1 ? 'ont' : 'a'} pas été enregistrée${orphans.length > 1 ? 's' : ''} : ajoutez un tag (#r, #i, #p, #t) ou un mot-clé dicté, puis enregistrez à nouveau.`;
+            }
             await reload();
             renderWrite();
         } catch (failure) {
