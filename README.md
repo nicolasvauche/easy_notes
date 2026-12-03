@@ -200,7 +200,7 @@ docker compose up -d --build
 - Sans y toucher, la nouvelle version s'applique la prochaine fois que l'application est fermée puis rouverte.
 - Les notes ne sont jamais touchées par une mise à jour.
 
-La version en service est affichée en bas de la page **Écrire**, par exemple « Version 1.2.0 · 3 décembre 2026 ». C'est le moyen de vérifier qu'un appareil est à jour. Un clic dessus affiche les notes des dernières versions.
+La version en service est affichée en bas de la page **Nouvelle**, par exemple « Version 1.2.0 · 3 décembre 2026 ». C'est le moyen de vérifier qu'un appareil est à jour. Un clic dessus affiche les notes des dernières versions.
 
 ## Publier une version
 
@@ -255,7 +255,7 @@ test/             tests (PouchDB en mémoire, jamais la vraie base)
 - `npm test` simule un serveur, un PC et un iPhone en mémoire. Les tests ne touchent jamais la base CouchDB ni celle du navigateur.
 - **Après toute modification de `public/`, lancez `npm run version`.** La commande calcule la version à partir du contenu des fichiers et l'inscrit dans `public/sw.js` : c'est ce changement qui déclenche la mise à jour sur les appareils. Elle met aussi à jour la liste des fichiers gardés hors ligne. Si on l'oublie, `npm test` échoue et le hook Git refuse le commit (installé par `npm run setup`).
 - `npm run icons` régénère les icônes (Windows, PowerShell).
-- `npm run vendor` recopie PouchDB, marked et DOMPurify dans `public/vendor` après une mise à jour des dépendances.
+- `npm run vendor` recopie PouchDB, marked, DOMPurify et la police Inter dans `public/vendor`, et régénère `public/js/icons.js` (icônes Tabler, en ligne) après une mise à jour des dépendances. Pour une nouvelle icône, ajoutez son nom à la liste `ICONS` de `scripts/vendor.mjs`.
 
 ### Règles pour ne jamais perdre de notes
 

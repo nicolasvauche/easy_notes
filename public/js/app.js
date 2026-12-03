@@ -8,6 +8,7 @@ import { startSync } from './sync.js';
 import { e, formatDateTime, formatTime, plural } from './format.js';
 import { VERSION } from './version.js';
 import { compareVersions, releaseNotesHtml, releasesBetween } from './releases.js';
+import { icon } from './icon.js';
 
 const DRAFT_KEY = 'easy-notes:draft';
 
@@ -16,6 +17,11 @@ const store = new NoteStore(db);
 const main = document.querySelector('#main');
 const navCounts = document.querySelectorAll('[data-count]');
 const syncButton = document.querySelector('#sync');
+
+// Icons of the static page (navigation).
+document.querySelectorAll('[data-icon]').forEach((el) => {
+    el.innerHTML = icon(el.dataset.icon);
+});
 
 let notes = [];
 let flash = null; // message shown at the top of the next rendered view
@@ -130,7 +136,7 @@ function renderWrite() {
                 <li>Ajoute des tags libres sur la première ligne : <code>#r #alpha Point projet</code>.</li>
                 <li>Dans une réunion, une ligne <code>#t</code> crée une tâche liée à la réunion, et la réunion continue.</li>
                 <li>Une ligne <code>---</code> termine la réunion ; une autre note (<code>#i</code>, <code>#p</code>…) aussi.</li>
-                <li>🎙️ En dictée (micro du clavier), dis « à la ligne » puis « Réunion deux points », « Idée deux points », « Rappel deux points » ou « Tâche deux points » : ça marche comme les tags. « Fin de réunion » ou « tiret tiret tiret » remplace <code>---</code>, et « tiret » en début de ligne fait une puce.</li>
+                <li>En dictée (micro du clavier), dis « à la ligne » puis « Réunion deux points », « Idée deux points », « Rappel deux points » ou « Tâche deux points » : ça marche comme les tags. « Fin de réunion » ou « tiret tiret tiret » remplace <code>---</code>, et « tiret » en début de ligne fait une puce.</li>
                 <li>Tout est enregistré sur cet appareil, même sans réseau, puis synchronisé avec le PC dès que possible.</li>
             </ul>
         </details>
@@ -194,23 +200,38 @@ function renderList(route) {
 
     main.innerHTML = page(`
         ${takeFlash()}
-        <header class="page-head"><h1>${info ? `${info.icon} ${e(info.plural)}` : '🔎 Rechercher'}</h1></header>
+        <header class="page-head"><h1>${icon(info ? info.icon : 'search', 'page-head__icon')}${e(info ? info.plural : 'Recherche')}</h1></header>
         <form class="filters" id="filters" role="search">
-            <input class="filters__search" type="search" name="q" value="${e(params.get('q'))}" autocomplete="off"
-                   placeholder="Rechercher dans ${info ? `les ${e(info.plural.toLowerCase())}` : 'toutes les notes'}…" aria-label="Rechercher">
-            <select name="tag" aria-label="Tag"></select>
-            <label class="filters__date">Du <input type="date" name="du" value="${e(params.get('du'))}"></label>
-            <label class="filters__date">au <input type="date" name="au" value="${e(params.get('au'))}"></label>
+            <label class="filters__search">
+                ${icon('search')}
+                <input type="search" name="q" value="${e(params.get('q'))}" autocomplete="off"
+                       placeholder="Rechercher dans ${info ? `les ${e(info.plural.toLowerCase())}` : 'toutes les notes'}…" aria-label="Rechercher">
+            </label>
+            <select class="filters__tag" name="tag" aria-label="Tag"></select>
+            <details class="filters__dates" ${params.get('du') || params.get('au') ? 'data-active' : ''}>
+                <summary class="button">${icon('calendar')}<span>Dates</span>${icon('chevron-down', 'filters__chevron')}</summary>
+                <div class="filters__popover">
+                    <label>Du <input type="date" name="du" value="${e(params.get('du'))}"></label>
+                    <label>au <input type="date" name="au" value="${e(params.get('au'))}"></label>
+                </div>
+            </details>
             ${type === TODO ? `
                 <fieldset class="segmented" aria-label="Statut">
                     ${[[STATUS_OPEN, 'À faire'], [STATUS_DONE, 'Fait'], [STATUS_ALL, 'Tout']].map(([value, label]) => `
                         <label><input type="radio" name="statut" value="${value}" ${status === value ? 'checked' : ''}><span>${label}</span></label>`).join('')}
                 </fieldset>` : ''}
-            <a class="filters__reset" href="${listHash(type)}">Effacer</a>
+            <a class="filters__reset" href="${listHash(type)}" title="Effacer les filtres" aria-label="Effacer les filtres" hidden>${icon('x')}</a>
         </form>`, '<div id="results"></div>');
 
     const form = main.querySelector('#filters');
+    const dates = form.querySelector('.filters__dates');
+    const reset = form.querySelector('.filters__reset');
     fillTagSelect(form.elements.tag, params.get('tag'));
+    const showActive = () => {
+        dates.toggleAttribute('data-active', Boolean(form.elements.du.value || form.elements.au.value));
+        reset.hidden = ![...new FormData(form)].some(([key, value]) => key !== 'statut' && value);
+    };
+    showActive();
 
     let timer;
     const apply = () => {
@@ -219,6 +240,7 @@ function renderList(route) {
             if (value) next.set(key, value);
         }
         history.replaceState(null, '', listHash(type, next));
+        showActive();
         renderResults();
     };
     form.addEventListener('input', (event) => {
@@ -271,7 +293,7 @@ function renderNote({ id }) {
     const note = noteById(id);
     main.innerHTML = note
         ? page(`${takeFlash()}
-           <header class="page-head"><a class="page-head__link" href="${listHash(note.type)}">← ${e(typeInfo(note.type).plural)}</a></header>`,
+           <header class="page-head"><a class="page-head__link" href="${listHash(note.type)}">${icon('arrow-left')}${e(typeInfo(note.type).plural)}</a></header>`,
            `<div class="cards">${card(note)}</div>`)
         : page('', `<p class="empty">Cette note n'existe plus. <a href="#/">Retour</a></p>`);
 }
@@ -322,14 +344,14 @@ function card(note, { draggable = false } = {}) {
     return `
         <article class="card card--${note.type} ${note.done ? 'is-done' : ''}" data-id="${e(note._id)}">
             <header class="card__head">
-                ${draggable ? `<button type="button" class="card__drag" data-drag title="Glisser pour changer la priorité" aria-label="Déplacer">⠿</button>` : ''}
-                ${isTodo ? checkbox(note) : `<span class="card__type" title="${e(info.label)}">${info.icon}</span>`}
+                ${draggable ? `<button type="button" class="card__drag" data-drag title="Glisser pour changer la priorité" aria-label="Déplacer">${icon('grip-vertical')}</button>` : ''}
+                ${isTodo ? checkbox(note) : `<span class="card__type" title="${e(info.label)}">${icon(info.icon)}</span>`}
                 <a class="card__title" href="#/note/${encodeURIComponent(note._id)}">${e(note.title)}</a>
-                <button type="button" class="card__edit" data-edit="${e(note._id)}" title="Modifier" aria-label="Modifier">✎</button>
+                <button type="button" class="card__edit" data-edit="${e(note._id)}" title="Modifier" aria-label="Modifier">${icon('pencil')}</button>
             </header>
             <p class="card__meta">
                 <time datetime="${e(note.createdAt)}">${formatDateTime(note.createdAt)}</time>
-                ${meeting ? `· <a href="#/note/${encodeURIComponent(meeting._id)}">👥 ${e(meeting.title)}</a>` : ''}
+                ${meeting ? `<a href="#/note/${encodeURIComponent(meeting._id)}" class="card__meeting">${icon('users')}${e(meeting.title)}</a>` : ''}
                 ${note.tags.map((tag) => `<a class="tag" href="${listHash(null, new URLSearchParams({ tag }))}">#${e(tag)}</a>`).join('')}
             </p>
             ${note.body || !isTodo ? `
@@ -369,7 +391,7 @@ function openEditor(id) {
             <p class="form-error" hidden></p>
             <div class="edit__head">
                 <label class="edit__row">Catégorie
-                    <select name="type">${TYPES.map((t) => `<option value="${t.value}" ${t.value === note.type ? 'selected' : ''}>${t.icon} ${e(t.label)}</option>`).join('')}</select>
+                    <select name="type">${TYPES.map((t) => `<option value="${t.value}" ${t.value === note.type ? 'selected' : ''}>${e(t.label)}</option>`).join('')}</select>
                 </label>
                 <label class="edit__row">Titre <input type="text" name="title" value="${e(note.title)}" required></label>
             </div>
@@ -453,6 +475,20 @@ main.addEventListener('click', (event) => {
 });
 
 window.addEventListener('hashchange', render);
+
+// The dates popover closes when clicking elsewhere, or with Escape.
+document.addEventListener('click', (event) => {
+    document.querySelectorAll('.filters__dates[open]').forEach((details) => {
+        if (!details.contains(event.target)) details.open = false;
+    });
+});
+document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    document.querySelectorAll('.filters__dates[open]').forEach((details) => {
+        details.open = false;
+        details.querySelector('summary').focus();
+    });
+});
 
 // Changes arriving from the other device.
 let refreshTimer;

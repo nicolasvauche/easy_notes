@@ -1,9 +1,10 @@
 // Note categories, in menu order.
 export const TYPES = [
-    { value: 'reunion', label: 'Réunion', plural: 'Réunions', icon: '👥', shortcut: '#r' },
-    { value: 'idee', label: 'Idée', plural: 'Idées', icon: '💡', shortcut: '#i' },
-    { value: 'rappel', label: 'Pense-bête', plural: 'Pense-bêtes', icon: '📌', shortcut: '#p' },
-    { value: 'todo', label: 'Tâche', plural: 'Todo', icon: '☑️', shortcut: '#t' },
+    // icon: a name from public/js/icons.js
+    { value: 'reunion', label: 'Réunion', plural: 'Réunions', icon: 'users', shortcut: '#r' },
+    { value: 'idee', label: 'Idée', plural: 'Idées', icon: 'bulb', shortcut: '#i' },
+    { value: 'rappel', label: 'Pense-bête', plural: 'Pense-bêtes', icon: 'pin', shortcut: '#p' },
+    { value: 'todo', label: 'Tâche', plural: 'Todo', icon: 'checkbox', shortcut: '#t' },
 ];
 
 export const MEETING = 'reunion';
