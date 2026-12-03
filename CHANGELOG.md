@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.3.0 — 3 décembre 2026
+
+### Nouveautés
+
+- Prioriser les notes de chaque catégorie par glisser-déposer
+
 ## 1.2.0 — 3 décembre 2026
 
 ### Nouveautés
