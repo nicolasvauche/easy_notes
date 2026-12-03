@@ -101,7 +101,9 @@ kbd {
 }
 .nav__link:hover { background: var(--surface-2); }
 .nav__link.is-active { background: var(--surface-2); font-weight: 600; }
-.nav__icon { width: 1.4em; text-align: center; }
+.nav__icon { width: 1.4em; text-align: center; filter: grayscale(1); opacity: 0.55; transition: filter 0.15s, opacity 0.15s; }
+/* Only the current page has its icon in colour. */
+.nav__link.is-active .nav__icon { filter: none; opacity: 1; }
 .nav__count {
     margin-left: auto;
     min-width: 1.6em;
@@ -468,9 +470,9 @@ label { font-size: 0.9rem; color: var(--muted); }
 .notes__list { margin: 0; padding-left: 1.2em; }
 .notes__list li { margin: 2px 0; }
 
-.version { margin-top: 32px; font-size: 0.8rem; text-align: center; }
+.version { margin-top: 32px; font-size: 0.8rem; }
 .version summary { color: var(--muted); }
-.version__notes { max-width: 36rem; margin: 8px auto 0; font-size: 0.9rem; text-align: left; }
+.version__notes { max-width: 36rem; margin: 8px 0 0; font-size: 0.9rem; }
 
 @media (max-width: 760px) {
     .update {
