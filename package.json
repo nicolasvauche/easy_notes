@@ -1,6 +1,6 @@
 {
   "name": "easy-notes",
-  "version": "1.6.0",
+  "version": "1.6.1",
   "private": true,
   "description": "Prise de notes rapide, hors ligne d'abord, synchronisée entre appareils via CouchDB.",
   "type": "module",

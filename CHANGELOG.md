@@ -2,6 +2,12 @@
 
 Généré par `npm version` à partir des commits : ne pas modifier à la main.
 
+## 1.6.1 — 3 décembre 2026
+
+### Corrections
+
+- Les notes taguées d'une session sont enregistrées, seul le texte hors note reste à corriger
+
 ## 1.6.0 — 3 décembre 2026
 
 ### Nouveautés

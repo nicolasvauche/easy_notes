@@ -1,5 +1,14 @@
 [
   {
+    "version": "1.6.1",
+    "date": "2026-12-03",
+    "breaking": [],
+    "features": [],
+    "fixes": [
+      "Les notes taguées d'une session sont enregistrées, seul le texte hors note reste à corriger"
+    ]
+  },
+  {
     "version": "1.6.0",
     "date": "2026-12-03",
     "breaking": [],
