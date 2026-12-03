@@ -4,9 +4,13 @@
 // Documents:
 //   note:<uuid>    { kind: 'note', type, title, body, tags, done, doneAt, meetingId, sessionId, createdAt, updatedAt }
 //   session:<uuid> { kind: 'session', rawText, noteIds, createdAt, updatedAt }
+//   order:<type>   { kind: 'order', type, ids, updatedAt } priority order chosen by drag and drop.
+//                  Kept apart from the notes: moving a note never touches its content, so a
+//                  reorder can never override an edit of that note made on another device.
 // Deleting keeps a tombstone ({ _deleted: true, updatedAt }) so the deletion syncs too.
 import { parseSession } from './parser.js';
 import { MEETING, TODO } from './types.js';
+import { moveInOrder, sortByOrder } from './query.js';
 
 const now = () => new Date().toISOString();
 const uuid = () => globalThis.crypto.randomUUID();
@@ -73,6 +77,29 @@ export class NoteStore {
     /** @returns {Promise<object[]>} sessions, newest first */
     async allSessions() {
         return this.#allOf('session:');
+    }
+
+    /** @returns {Promise<Map<string, string[]>>} priority order of each category */
+    async allOrders() {
+        const result = await this.db.allDocs({ include_docs: true, startkey: 'order:', endkey: 'order:￰' });
+        return new Map(result.rows.map((row) => [row.doc.type, row.doc.ids ?? []]));
+    }
+
+    /**
+     * Moves a note in the priority order of its category.
+     * @param {{before?: string|null, after?: string|null}} target note now right below it, or right above
+     * @returns {Promise<string[]>} the new order
+     */
+    async moveNote(id, target) {
+        const note = await this.db.get(id);
+        const orderId = `order:${note.type}`;
+        const current = await this.db.get(orderId).catch(() => ({ _id: orderId, kind: 'order', type: note.type, ids: [] }));
+        const sameType = (await this.allNotes()).filter((n) => n.type === note.type);
+        // Rebuilt from the notes that exist now: deleted or moved notes drop out of the list.
+        const full = sortByOrder(sameType, current.ids).map((n) => n._id);
+        const ids = moveInOrder(full, id, target);
+        await this.db.put({ ...current, ids, updatedAt: now() });
+        return ids;
     }
 
     async getNote(id) {

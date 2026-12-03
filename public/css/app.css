@@ -375,6 +375,38 @@ label { font-size: 0.9rem; color: var(--muted); }
 .toggle__box { width: 20px; height: 20px; margin: 0; flex-shrink: 0; accent-color: var(--todo); cursor: pointer; }
 .card__type { width: 20px; text-align: center; }
 
+/* Drag handle: priority order of a category */
+.card__drag {
+    margin: -4px 0 -4px -8px;
+    padding: 4px 4px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: grab;
+    /* The finger drags the card instead of scrolling the list. */
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+.card__drag:hover { background: var(--surface-2); color: var(--text); }
+@media (pointer: coarse) { .card__drag { padding: 8px 6px; } }
+.card.is-dragging {
+    z-index: 30;
+    box-shadow: 0 8px 24px rgb(0 0 0 / 0.25);
+    opacity: 0.95;
+    pointer-events: none;
+}
+.card-placeholder {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+}
+body.is-dragging, body.is-dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
+
 /* Rendered Markdown */
 .markdown > :first-child { margin-top: 0; }
 .markdown > :last-child { margin-bottom: 0; }

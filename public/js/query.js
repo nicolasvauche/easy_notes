@@ -6,18 +6,51 @@ export const STATUS_DONE = 'fait';
 export const STATUS_ALL = 'tout';
 
 /**
+ * Notes in the priority order chosen by drag and drop: notes not placed yet (new ones) come
+ * first, newest first as given; then the placed ones, in the order of `ids`.
+ * @param {object[]} notes newest first
+ * @param {string[]} ids ids in priority order (may name notes that no longer exist)
+ */
+export function sortByOrder(notes, ids = []) {
+    const rank = new Map(ids.map((id, index) => [id, index]));
+    const unplaced = notes.filter((note) => !rank.has(note._id));
+    const placed = notes.filter((note) => rank.has(note._id)).sort((a, b) => rank.get(a._id) - rank.get(b._id));
+    return [...unplaced, ...placed];
+}
+
+/**
+ * Moves an id in a priority order, next to the notes shown around its drop position.
+ * Neighbours absent from the list (hidden by a filter) still find their place.
+ * @param {string[]} ids full order of a category
+ * @param {{before?: string|null, after?: string|null}} target note now right below, or right above
+ */
+export function moveInOrder(ids, id, { before = null, after = null } = {}) {
+    const rest = ids.filter((other) => other !== id);
+    if (before && rest.includes(before)) {
+        rest.splice(rest.indexOf(before), 0, id);
+    } else if (after && rest.includes(after)) {
+        rest.splice(rest.indexOf(after) + 1, 0, id);
+    } else {
+        rest.push(id);
+    }
+    return rest;
+}
+
+/**
  * @param {object[]} notes
  * @param {{type?: string|null, q?: string, tag?: string, from?: string, to?: string, status?: string}} filter
  *        from/to are local dates "YYYY-MM-DD", inclusive
+ * @param {string[]} [order] priority order of the category (filter.type)
  */
-export function filterNotes(notes, filter = {}) {
+export function filterNotes(notes, filter = {}, order = []) {
     const terms = normalize(filter.q ?? '').split(/\s+/).filter(Boolean);
     const tag = (filter.tag ?? '').toLowerCase();
     const from = filter.from ? localDayStart(filter.from) : null;
     const to = filter.to ? localDayStart(filter.to, 1) : null;
     const status = filter.status || STATUS_OPEN;
 
-    const result = notes.filter((note) => {
+    const sorted = filter.type ? sortByOrder(notes, order) : notes;
+    const result = sorted.filter((note) => {
         if (filter.type && note.type !== filter.type) return false;
         if (tag && !note.tags.includes(tag)) return false;
         const created = new Date(note.createdAt);
@@ -35,7 +68,7 @@ export function filterNotes(notes, filter = {}) {
     });
 
     if (filter.type === TODO && status === STATUS_ALL) {
-        // Open tasks first, each group newest first (input is already newest first).
+        // Open tasks first, each group in priority order.
         return [...result.filter((n) => !n.done), ...result.filter((n) => n.done)];
     }
     return result;

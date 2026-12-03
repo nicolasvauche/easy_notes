@@ -19,12 +19,14 @@ const syncButton = document.querySelector('#sync');
 
 let notes = [];
 let flash = null; // message shown at the top of the next rendered view
+let orders = new Map(); // priority order of each category, chosen by drag and drop
 let editorOpen = false; // an inline editor is open: do not re-render under the user's fingers
+let dragging = false; // a card is being dragged: same
 
 // ---------------------------------------------------------------- data
 
 async function reload() {
-    notes = await store.allNotes();
+    [notes, orders] = await Promise.all([store.allNotes(), store.allOrders()]);
     const counts = countByType(notes);
     navCounts.forEach((el) => {
         const count = counts[el.dataset.count] ?? 0;
@@ -248,13 +250,15 @@ function renderResults() {
         to: params.get('au') ?? '',
         status: params.get('statut') ?? '',
     };
-    const found = filterNotes(notes, filter);
+    const found = filterNotes(notes, filter, type ? orders.get(type) : []);
+    // Priorities exist per category: the search across all notes has no handle.
+    const draggable = Boolean(type) && found.length > 1;
     const active = filter.q.trim() || filter.tag || filter.from || filter.to;
 
     container.innerHTML = `
         <p class="results__count muted">${plural(found.length, 'note')}${active ? (found.length > 1 ? ' trouvées' : ' trouvée') : ''}</p>
         <div class="cards ${type === TODO ? 'cards--compact' : ''}">
-            ${found.map(card).join('') || `<p class="empty">${active
+            ${found.map((note) => card(note, { draggable })).join('') || `<p class="empty">${active
                 ? 'Aucune note ne correspond à ces critères.'
                 : 'Rien ici pour l\'instant. <a href="#/">Écrire une note</a>'}</p>`}
         </div>`;
@@ -308,7 +312,7 @@ async function showInstalledNotes() {
 
 // ---------------------------------------------------------------- cards
 
-function card(note) {
+function card(note, { draggable = false } = {}) {
     const info = typeInfo(note.type);
     const isTodo = note.type === TODO;
     const meeting = note.meetingId ? noteById(note.meetingId) : null;
@@ -317,6 +321,7 @@ function card(note) {
     return `
         <article class="card card--${note.type} ${note.done ? 'is-done' : ''}" data-id="${e(note._id)}">
             <header class="card__head">
+                ${draggable ? `<button type="button" class="card__drag" data-drag title="Glisser pour changer la priorité" aria-label="Déplacer">⠿</button>` : ''}
                 ${isTodo ? checkbox(note) : `<span class="card__type" title="${e(info.label)}">${info.icon}</span>`}
                 <a class="card__title" href="#/note/${encodeURIComponent(note._id)}">${e(note.title)}</a>
                 <button type="button" class="card__edit" data-edit="${e(note._id)}" title="Modifier" aria-label="Modifier">✎</button>
@@ -455,7 +460,7 @@ db.changes({ since: 'now', live: true }).on('change', () => {
     refreshTimer = setTimeout(async () => {
         await reload();
         const route = currentRoute();
-        if (editorOpen || route.name === 'write') return; // never disturb typing
+        if (editorOpen || dragging || route.name === 'write') return; // never disturb typing or dragging
         if (route.name === 'list') {
             fillTagSelect(main.querySelector('#filters select[name="tag"]'), route.params.get('tag'));
             renderResults();
@@ -464,6 +469,113 @@ db.changes({ since: 'now', live: true }).on('change', () => {
         }
     }, 200);
 });
+
+// ---------------------------------------------------------------- drag and drop
+// Pointer events rather than HTML drag and drop: the same code works with a mouse and a finger
+// (iPhone Safari does not drag HTML elements). Only the handle starts a drag, so the rest of the
+// card still scrolls the list and opens the editor. The new order is saved on release.
+
+main.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('[data-drag]');
+    if (!handle || event.button > 0 || dragging || editorOpen) return;
+    event.preventDefault();
+    startDrag(event, handle.closest('.card'));
+});
+
+function startDrag(event, cardEl) {
+    const list = cardEl.parentElement;
+    const scroller = main.querySelector('#page-body');
+    const start = cardEl.getBoundingClientRect();
+    const grabOffset = event.clientY - start.top;
+    const placeholder = document.createElement('div');
+    placeholder.className = 'card-placeholder';
+    placeholder.style.height = `${start.height}px`;
+    const originalNext = cardEl.nextElementSibling;
+
+    dragging = true;
+    cardEl.after(placeholder);
+    // The card follows the pointer above the list while the placeholder shows where it will land.
+    Object.assign(cardEl.style, { position: 'fixed', left: `${start.left}px`, top: `${start.top}px`, width: `${start.width}px` });
+    cardEl.classList.add('is-dragging');
+    document.body.classList.add('is-dragging');
+
+    let pointerY = event.clientY;
+    let frame = 0;
+
+    function place() {
+        cardEl.style.top = `${pointerY - grabOffset}px`;
+        const others = [...list.querySelectorAll(':scope > .card:not(.is-dragging)')];
+        const below = others.find((other) => {
+            const box = other.getBoundingClientRect();
+            return pointerY < box.top + box.height / 2;
+        });
+        if (below) {
+            if (placeholder.nextElementSibling !== below) list.insertBefore(placeholder, below);
+        } else if (list.lastElementChild !== placeholder) {
+            list.append(placeholder);
+        }
+    }
+
+    // Near the top or bottom edge, the list scrolls by itself.
+    function autoScroll() {
+        const box = scroller.getBoundingClientRect();
+        const edge = 48;
+        const speed = pointerY < box.top + edge ? -(box.top + edge - pointerY) / 3
+            : pointerY > box.bottom - edge ? (pointerY - (box.bottom - edge)) / 3 : 0;
+        if (speed) {
+            scroller.scrollTop += speed;
+            place();
+        }
+        frame = requestAnimationFrame(autoScroll);
+    }
+    frame = requestAnimationFrame(autoScroll);
+
+    const onMove = (moveEvent) => {
+        pointerY = moveEvent.clientY;
+        place();
+    };
+    const onKey = (keyEvent) => {
+        if (keyEvent.key === 'Escape') finish(false);
+    };
+
+    async function finish(save) {
+        cancelAnimationFrame(frame);
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onCancel);
+        window.removeEventListener('keydown', onKey);
+        cardEl.removeAttribute('style');
+        cardEl.classList.remove('is-dragging');
+        document.body.classList.remove('is-dragging');
+
+        if (save) {
+            placeholder.replaceWith(cardEl);
+        } else {
+            placeholder.remove();
+            list.insertBefore(cardEl, originalNext);
+        }
+        const moved = save && cardEl.nextElementSibling !== originalNext;
+        if (moved) {
+            const before = cardEl.nextElementSibling?.closest('.card')?.dataset.id ?? null;
+            const after = cardEl.previousElementSibling?.closest('.card')?.dataset.id ?? null;
+            try {
+                await store.moveNote(cardEl.dataset.id, { before, after });
+            } catch {
+                flash = 'Le nouvel ordre n’a pas pu être enregistré : réessaie.';
+            }
+            await reload();
+        }
+        dragging = false;
+        if (moved) flash ? render() : renderResults();
+    }
+    const onUp = () => finish(true);
+    const onCancel = () => finish(false);
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onCancel);
+    window.addEventListener('keydown', onKey);
+}
 
 // ---------------------------------------------------------------- sync status
 

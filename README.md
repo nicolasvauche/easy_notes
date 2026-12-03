@@ -30,6 +30,16 @@ L'application fonctionne hors ligne : les notes sont d'abord écrites dans le na
 
 Une fois enregistrée, une note s'ouvre en édition d'un clic. On peut y changer son titre, son corps, ses tags ou sa catégorie.
 
+## Prioriser les notes
+
+Dans **Réunions**, **Idées**, **Rappels** et **Todo**, chaque note a une poignée ⠿ à gauche de son titre. Glissez-la vers le haut ou le bas, à la souris ou au doigt : le nouvel ordre est enregistré dès que vous relâchez, puis synchronisé.
+
+- Une nouvelle note arrive en haut de sa catégorie, jusqu'à ce que vous la placiez.
+- Près du haut ou du bas de la liste, elle défile toute seule pendant le glissement.
+- `Échap` annule un glissement en cours.
+- Avec un filtre actif, la note se place entre les notes visibles autour d'elle.
+- La page **Recherche** mélange les catégories : on n'y change pas l'ordre.
+
 ## Architecture
 
 ```
@@ -103,6 +113,7 @@ Bon à savoir :
 - **PC éteint** : chaque appareil continue à fonctionner seul. Les notes se rejoignent quand le PC revient.
 - **iOS ne synchronise pas en arrière-plan.** La synchro reprend quand l'application revient au premier plan. Ouvrez-la un instant après avoir écrit hors ligne, une fois le PC rallumé.
 - **Conflits** : si une même note est modifiée sur deux appareils avant qu'ils se soient synchronisés, la modification la plus récente gagne. Elle remplace la note entière, sans fusion des deux versions. Une suppression plus récente qu'une modification supprime la note ; une modification plus récente qu'une suppression la conserve.
+- **Ordre des notes** : il est enregistré à part, une liste par catégorie. Déplacer une note ne modifie jamais la note elle-même : un déplacement sur le PC et une modification de la même note sur l'iPhone sont tous deux conservés. Si la même catégorie est réordonnée sur les deux appareils avant une synchronisation, le dernier ordre gagne.
 - Les horloges des appareils servent à décider de la plus récente : gardez-les à l'heure (réglage automatique).
 
 ## Sauvegarde et restauration
