@@ -490,7 +490,12 @@ label { color: var(--muted); font-size: 0.88rem; }
 }
 .card:hover .card__edit, .card__edit:focus-visible { opacity: 1; }
 .card__edit:hover { background: var(--surface-2); color: var(--text); }
-@media (pointer: coarse) { .card__edit { opacity: 0.7; padding: 7px; } }
+/* On a touch screen: a bigger target (about 40px) and icon, always visible. The negative
+   margins keep the row as tall as before. */
+@media (pointer: coarse) {
+    .card__edit { margin: -8px -6px -8px 0; padding: 9px; opacity: 0.8; }
+    .card__edit .icon { width: 22px; height: 22px; }
+}
 
 .card__meta {
     display: flex;
